@@ -7,6 +7,7 @@ import com.jeffgicharu.karo.events.PaymentAllocated;
 import com.jeffgicharu.karo.events.PaymentChannel;
 import com.jeffgicharu.karo.events.Topics;
 import com.jeffgicharu.karo.ledger.application.AccountEvents;
+import com.jeffgicharu.karo.ledger.config.KaroClock;
 import com.jeffgicharu.karo.messaging.Outbox;
 import java.time.Instant;
 import java.util.List;
@@ -18,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Writes account events to the outbox, with everything a message to the family needs: names, amounts, the
- * balance after the change, and the guardians to tell. Events are keyed by student.
+ * balance after the change, and the guardians to tell. Events are keyed by student. History being replayed
+ * (see {@link KaroClock}) is not announced: families are told about what happens now, not last term.
  */
 @Component
 class OutboxAccountEvents implements AccountEvents {
@@ -34,6 +36,9 @@ class OutboxAccountEvents implements AccountEvents {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void paymentAllocated(UUID schoolId, UUID allocationId) {
+        if (KaroClock.replaying()) {
+            return;
+        }
         var event = jdbc.sql(ALLOCATION_SELECT)
                 .param("school", schoolId)
                 .param("id", allocationId)
@@ -69,6 +74,9 @@ class OutboxAccountEvents implements AccountEvents {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void allocationReversed(UUID schoolId, UUID allocationId) {
+        if (KaroClock.replaying()) {
+            return;
+        }
         var event = jdbc.sql(ALLOCATION_SELECT)
                 .param("school", schoolId)
                 .param("id", allocationId)
@@ -103,6 +111,9 @@ class OutboxAccountEvents implements AccountEvents {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void feeReminderRequested(UUID schoolId, UUID reminderRunId, UUID studentId) {
+        if (KaroClock.replaying()) {
+            return;
+        }
         var event = jdbc.sql("""
                         select sc.name as school_name, s.admission_number, s.full_name, a.balance_minor,
                                (select ca.account_number from collection_account ca

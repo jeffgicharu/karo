@@ -3,6 +3,7 @@ package com.jeffgicharu.karo.ledger.review;
 import com.jeffgicharu.karo.ledger.domain.matching.Suggestion;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -18,8 +19,10 @@ public class PaymentSuggestions {
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
+    private final Clock clock;
 
-    public PaymentSuggestions(JdbcClient jdbc, JsonMapper json) {
+    public PaymentSuggestions(JdbcClient jdbc, JsonMapper json, Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -28,11 +31,14 @@ public class PaymentSuggestions {
         int rank = 1;
         for (Suggestion suggestion : suggestions) {
             jdbc.sql("""
-                            insert into payment_suggestion (id, school_id, payment_id, source, rank, confidence, shares, evidence)
-                            values (:id, :school, :payment, :source, :rank, :confidence, cast(:shares as jsonb), cast(:evidence as jsonb))
+                            insert into payment_suggestion (id, school_id, payment_id, source, rank, confidence, shares, evidence,
+                                                            created_at)
+                            values (:id, :school, :payment, :source, :rank, :confidence, cast(:shares as jsonb),
+                                    cast(:evidence as jsonb), :at)
                             on conflict (payment_id, source, rank) do nothing
                             """)
                     .param("id", UUID.randomUUID())
+                    .param("at", java.sql.Timestamp.from(clock.instant()))
                     .param("school", schoolId)
                     .param("payment", paymentId)
                     .param("source", source.name())
@@ -81,10 +87,11 @@ public class PaymentSuggestions {
 
     public boolean dismiss(UUID schoolId, UUID paymentId, UUID suggestionId, String by) {
         return jdbc.sql("""
-                                update payment_suggestion set dismissed_at = now(), dismissed_by = :by
+                                update payment_suggestion set dismissed_at = :at, dismissed_by = :by
                                 where id = :id and school_id = :school and payment_id = :payment and dismissed_at is null
                                 """)
                         .param("by", by)
+                        .param("at", java.sql.Timestamp.from(clock.instant()))
                         .param("id", suggestionId)
                         .param("school", schoolId)
                         .param("payment", paymentId)

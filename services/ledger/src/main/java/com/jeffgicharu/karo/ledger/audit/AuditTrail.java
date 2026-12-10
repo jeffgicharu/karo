@@ -31,9 +31,12 @@ public class AuditTrail {
     private final JdbcClient jdbc;
     private final JsonMapper json;
 
-    public AuditTrail(JdbcClient jdbc, JsonMapper json) {
+    private final java.time.Clock clock;
+
+    public AuditTrail(JdbcClient jdbc, JsonMapper json, java.time.Clock clock) {
         this.jdbc = jdbc;
         this.json = json;
+        this.clock = clock;
     }
 
     /**
@@ -63,10 +66,11 @@ public class AuditTrail {
         }
         jdbc.sql("""
                         insert into audit_event (id, school_id, actor, actor_name, action, subject_type, subject_id,
-                                                 summary, details)
+                                                 summary, details, occurred_at)
                         values (:id, :school, :actor, :actorName, :action, :subjectType, :subjectId, :summary,
-                                cast(:details as jsonb))
+                                cast(:details as jsonb), :at)
                         """)
+                .param("at", java.sql.Timestamp.from(clock.instant()))
                 .param("id", UUID.randomUUID())
                 .param("school", schoolId)
                 .param("actor", actor)

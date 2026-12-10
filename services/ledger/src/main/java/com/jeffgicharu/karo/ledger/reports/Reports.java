@@ -124,20 +124,29 @@ public class Reports {
                             where school_id = :school and term_id = :term group by student_id),
                         credited as (
                             select student_id, sum(amount_minor) as credited from student_credit
-                            where school_id = :school and term_id = :term group by student_id)
+                            where school_id = :school and term_id = :term group by student_id),
+                        -- Invoices issued after this term's: under oldest-first, they take the balance first.
+                        newer as (
+                            select i.student_id, sum(i.total_minor) as billed from invoice i
+                            where i.school_id = :school and i.issued_at > (
+                                select max(t.issued_at) from invoice t
+                                where t.student_id = i.student_id and t.term_id = :term)
+                            group by i.student_id)
                         select s.class_id, c.name || coalesce(' ' || c.stream, '') as class_name,
-                               b.billed, coalesce(cr.credited, 0) as credited, a.balance_minor
+                               b.billed, coalesce(cr.credited, 0) as credited,
+                               a.balance_minor - coalesce(n.billed, 0) as balance_for_term
                         from billed b
                         join student s on s.id = b.student_id
                         join ledger_account a on a.student_id = s.id
                         left join school_class c on c.id = s.class_id
                         left join credited cr on cr.student_id = s.id
+                        left join newer n on n.student_id = s.id
                         order by c.name, c.stream nulls first
                         """).param("school", schoolId).param("term", term.get().id()).query(rs -> {
             UUID classId = rs.getObject("class_id", UUID.class);
             String name = rs.getString("class_name") != null ? rs.getString("class_name") : "No class";
             long due = Math.max(rs.getLong("billed") - rs.getLong("credited"), 0);
-            long outstanding = Math.min(Math.max(rs.getLong("balance_minor"), 0), due);
+            long outstanding = Math.min(Math.max(rs.getLong("balance_for_term"), 0), due);
             classes.computeIfAbsent(String.valueOf(classId), key -> new ClassBuilder(classId, name))
                     .add(rs.getLong("billed"), rs.getLong("credited"), outstanding);
             total.add(rs.getLong("billed"), rs.getLong("credited"), outstanding);

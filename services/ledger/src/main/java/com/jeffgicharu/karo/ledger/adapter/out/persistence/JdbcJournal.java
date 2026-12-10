@@ -5,6 +5,7 @@ import com.jeffgicharu.karo.ledger.domain.accounting.JournalEntryDraft;
 import com.jeffgicharu.karo.ledger.domain.accounting.PostingLine;
 import com.jeffgicharu.karo.ledger.domain.accounting.Side;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -15,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcJournal implements Journal {
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    JdbcJournal(JdbcClient jdbc) {
+    JdbcJournal(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -25,15 +28,17 @@ class JdbcJournal implements Journal {
     public UUID post(JournalEntryDraft entry) {
         UUID entryId = UUID.randomUUID();
         jdbc.sql("""
-                        insert into journal_entry (id, school_id, entry_type, description, effective_at, recorded_by,
-                                                   source_type, source_id)
-                        values (:id, :schoolId, :type, :description, :effectiveAt, :recordedBy, :sourceType, :sourceId)
+                        insert into journal_entry (id, school_id, entry_type, description, effective_at, recorded_at,
+                                                   recorded_by, source_type, source_id)
+                        values (:id, :schoolId, :type, :description, :effectiveAt, :recordedAt, :recordedBy,
+                                :sourceType, :sourceId)
                         """)
                 .param("id", entryId)
                 .param("schoolId", entry.schoolId())
                 .param("type", entry.type().name())
                 .param("description", entry.description())
                 .param("effectiveAt", Timestamp.from(entry.effectiveAt()))
+                .param("recordedAt", Timestamp.from(clock.instant()))
                 .param("recordedBy", entry.recordedBy())
                 .param("sourceType", entry.sourceType())
                 .param("sourceId", entry.sourceId())

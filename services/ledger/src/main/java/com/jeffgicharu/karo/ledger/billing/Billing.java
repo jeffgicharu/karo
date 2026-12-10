@@ -16,7 +16,7 @@ import com.jeffgicharu.karo.ledger.setup.FeeStructure;
 import com.jeffgicharu.karo.ledger.setup.NotFoundException;
 import com.jeffgicharu.karo.ledger.setup.SchoolSetup;
 import com.jeffgicharu.karo.ledger.setup.SetupRuleException;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +48,7 @@ public class Billing {
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final AuditTrail audit;
+    private final Clock clock;
 
     public Billing(
             SchoolSetup setup,
@@ -57,8 +58,10 @@ public class Billing {
             DocumentNumbers numbers,
             JdbcClient jdbc,
             TransactionTemplate transactions,
-            AuditTrail audit) {
+            AuditTrail audit,
+            Clock clock) {
         this.audit = audit;
+        this.clock = clock;
         this.setup = setup;
         this.students = students;
         this.accounts = accounts;
@@ -191,7 +194,7 @@ public class Billing {
                 schoolId,
                 EntryType.CREDIT,
                 kind.label() + ": " + description,
-                Instant.now(),
+                clock.instant(),
                 grantedBy,
                 "CREDIT",
                 creditId,
@@ -201,8 +204,9 @@ public class Billing {
                         PostingLine.credit(student.receivableAccountId(), amountMinor))));
         jdbc.sql("""
                         insert into student_credit (id, school_id, student_id, term_id, kind, description, amount_minor,
-                                                    granted_by, journal_entry_id)
-                        values (:id, :schoolId, :studentId, :termId, :kind, :description, :amount, :grantedBy, :entryId)
+                                                    granted_by, journal_entry_id, granted_at)
+                        values (:id, :schoolId, :studentId, :termId, :kind, :description, :amount, :grantedBy, :entryId,
+                                :at)
                         """)
                 .param("id", creditId)
                 .param("schoolId", schoolId)
@@ -213,6 +217,7 @@ public class Billing {
                 .param("amount", amountMinor)
                 .param("grantedBy", grantedBy)
                 .param("entryId", entryId)
+                .param("at", java.sql.Timestamp.from(clock.instant()))
                 .update();
         audit.record(
                 schoolId,
@@ -241,7 +246,7 @@ public class Billing {
                 schoolId,
                 EntryType.INVOICE,
                 number + " " + description,
-                Instant.now(),
+                clock.instant(),
                 issuedBy,
                 "INVOICE",
                 invoiceId,
@@ -250,8 +255,8 @@ public class Billing {
                         PostingLine.credit(accounts.idOf(schoolId, ChartOfAccounts.FEE_INCOME), total))));
         jdbc.sql("""
                         insert into invoice (id, school_id, student_id, term_id, kind, number, total_minor, issued_by,
-                                             journal_entry_id)
-                        values (:id, :schoolId, :studentId, :termId, :kind, :number, :total, :issuedBy, :entryId)
+                                             journal_entry_id, issued_at)
+                        values (:id, :schoolId, :studentId, :termId, :kind, :number, :total, :issuedBy, :entryId, :at)
                         """)
                 .param("id", invoiceId)
                 .param("schoolId", schoolId)
@@ -262,6 +267,7 @@ public class Billing {
                 .param("total", total)
                 .param("issuedBy", issuedBy)
                 .param("entryId", entryId)
+                .param("at", java.sql.Timestamp.from(clock.instant()))
                 .update();
         int lineNumber = 1;
         for (InvoiceLine line : lines) {

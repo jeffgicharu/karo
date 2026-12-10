@@ -4,6 +4,7 @@ import com.jeffgicharu.karo.events.PaymentReceived;
 import com.jeffgicharu.karo.ledger.application.Payments;
 import com.jeffgicharu.karo.ledger.domain.payment.PaymentStatus;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,9 +14,11 @@ import org.springframework.stereotype.Repository;
 class JdbcPayments implements Payments {
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    JdbcPayments(JdbcClient jdbc) {
+    JdbcPayments(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -32,10 +35,11 @@ class JdbcPayments implements Payments {
         return jdbc.sql("""
                                 insert into payment (id, school_id, channel, collection_account, external_reference,
                                                      account_reference, amount_minor, currency, paid_at, payer_name,
-                                                     payer_phone, payer_phone_hash, narrative, status, unallocated_minor)
+                                                     payer_phone, payer_phone_hash, narrative, status, unallocated_minor,
+                                                     received_at)
                                 values (:id, :schoolId, :channel, :collectionAccount, :externalReference,
                                         :accountReference, :amount, :currency, :paidAt, :payerName,
-                                        :payerPhone, :payerPhoneHash, :narrative, :status, :amount)
+                                        :payerPhone, :payerPhoneHash, :narrative, :status, :amount, :receivedAt)
                                 on conflict on constraint payment_natural_key do nothing
                                 """)
                         .param("id", payment.paymentId())
@@ -52,6 +56,7 @@ class JdbcPayments implements Payments {
                         .param("payerPhoneHash", payment.payerPhoneHash())
                         .param("narrative", payment.narrative())
                         .param("status", status.name())
+                        .param("receivedAt", Timestamp.from(clock.instant()))
                         .update()
                 == 1;
     }
@@ -81,9 +86,9 @@ class JdbcPayments implements Payments {
         jdbc.sql("""
                         insert into payment_allocation (id, school_id, payment_id, student_id, amount_minor, method,
                                                         confidence, reason, decided_by, journal_entry_id,
-                                                        receipt_number)
+                                                        receipt_number, decided_at)
                         values (:id, :schoolId, :paymentId, :studentId, :amount, :method,
-                                :confidence, :reason, :decidedBy, :journalEntryId, :receiptNumber)
+                                :confidence, :reason, :decidedBy, :journalEntryId, :receiptNumber, :decidedAt)
                         """)
                 .param("id", allocation.id())
                 .param("schoolId", allocation.schoolId())
@@ -96,6 +101,7 @@ class JdbcPayments implements Payments {
                 .param("decidedBy", allocation.decidedBy())
                 .param("journalEntryId", allocation.journalEntryId())
                 .param("receiptNumber", allocation.receiptNumber())
+                .param("decidedAt", Timestamp.from(clock.instant()))
                 .update();
         int updated = jdbc.sql("""
                         update payment

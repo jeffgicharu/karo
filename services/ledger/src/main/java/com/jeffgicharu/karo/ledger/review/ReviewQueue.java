@@ -16,6 +16,7 @@ import com.jeffgicharu.karo.ledger.domain.payment.AllocationMethod;
 import com.jeffgicharu.karo.ledger.setup.NotFoundException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ public class ReviewQueue {
     private final JsonMapper json;
     private final AccountEvents events;
     private final AuditTrail audit;
+    private final Clock clock;
 
     public ReviewQueue(
             JdbcClient jdbc,
@@ -52,7 +54,9 @@ public class ReviewQueue {
             Journal journal,
             JsonMapper json,
             AccountEvents events,
-            AuditTrail audit) {
+            AuditTrail audit,
+            Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
         this.suggestions = suggestions;
         this.allocator = allocator;
@@ -329,14 +333,15 @@ public class ReviewQueue {
                 schoolId,
                 EntryType.REVERSAL,
                 "Reversal of allocation to " + student.admissionNumber() + ": " + reason,
-                Instant.now(),
+                clock.instant(),
                 decidedBy,
                 "PAYMENT",
                 paymentId,
                 List.of(
                         PostingLine.debit(student.receivableAccountId(), amount),
                         PostingLine.credit(accounts.idOf(schoolId, ChartOfAccounts.UNAPPLIED_RECEIPTS), amount))));
-        jdbc.sql("update payment_allocation set reversed_at = now(), reversal_entry_id = :entry where id = :id")
+        jdbc.sql("update payment_allocation set reversed_at = :at, reversal_entry_id = :entry where id = :id")
+                .param("at", java.sql.Timestamp.from(clock.instant()))
                 .param("entry", reversal)
                 .param("id", allocationId)
                 .update();
@@ -372,10 +377,12 @@ public class ReviewQueue {
     private void decide(
             UUID schoolId, UUID paymentId, String action, String reason, String decidedBy, Map<String, ?> details) {
         jdbc.sql("""
-                        insert into payment_decision (id, school_id, payment_id, action, reason, decided_by, details)
-                        values (:id, :school, :payment, :action, :reason, :by, cast(:details as jsonb))
+                        insert into payment_decision (id, school_id, payment_id, action, reason, decided_by, details,
+                                                      decided_at)
+                        values (:id, :school, :payment, :action, :reason, :by, cast(:details as jsonb), :at)
                         """)
                 .param("id", UUID.randomUUID())
+                .param("at", java.sql.Timestamp.from(clock.instant()))
                 .param("school", schoolId)
                 .param("payment", paymentId)
                 .param("action", action)

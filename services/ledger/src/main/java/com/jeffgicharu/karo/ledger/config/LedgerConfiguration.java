@@ -18,7 +18,7 @@ class LedgerConfiguration {
     @Bean
     @ConditionalOnMissingBean
     Clock clock() {
-        return Clock.systemUTC();
+        return new KaroClock(Clock.systemUTC());
     }
 
     /** The ledger publishes changes to students' accounts, so it declares their topic. */
