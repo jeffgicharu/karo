@@ -1,0 +1,85 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+import { Link, useParams } from "react-router";
+import { balanceWords } from "../api/format";
+import { graphql } from "../api/graphql";
+import type { Guardian, Receipt, StatementLine, StudentRow } from "../api/types";
+import { Balance } from "../components/Money";
+import { PageHeader } from "../components/PageHeader";
+import { ReceiptTable, StatementTable } from "../components/Statement";
+import { ErrorState, Loading } from "../components/States";
+
+const STUDENT = `query($id: ID!) {
+  student(id: $id) {
+    student { id admissionNumber fullName className active balanceMinor }
+    guardians { id fullName phone relationship smsLanguage primary }
+    statement { effectiveAt recordedAt type description chargedMinor paidMinor balanceAfterMinor }
+    receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
+  }
+}`;
+
+interface StudentData {
+  student: { student: StudentRow; guardians: Guardian[]; statement: StatementLine[]; receipts: Receipt[] } | null;
+}
+
+export function StudentPage() {
+  const { studentId = "" } = useParams();
+  const query = useQuery({ queryKey: ["student", studentId], queryFn: () => graphql<StudentData>(STUDENT, { id: studentId }) });
+  const detail = query.data?.student;
+  return (
+    <>
+      <Link to="/students" className="cluster">
+        <ArrowLeft size={18} aria-hidden="true" />
+        Back to students
+      </Link>
+      {query.isPending && <Loading what="the student" />}
+      {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
+      {query.data && !detail && <PageHeader title="Student not found" />}
+      {detail && (
+        <>
+          <PageHeader
+            title={detail.student.fullName}
+            eyebrow={detail.student.admissionNumber + (detail.student.className ? " · " + detail.student.className : "")}
+            description={balanceWords(detail.student.balanceMinor) + (detail.student.active ? "" : ". Has left the school.")}
+          />
+          <div className="grid grid--two">
+            <section className="total" aria-labelledby="balance-heading">
+              <h2 id="balance-heading" className="total__label">
+                Balance
+              </h2>
+              <span className="total__figure">
+                <Balance minor={detail.student.balanceMinor} />
+              </span>
+            </section>
+            <section className="panel" aria-labelledby="guardians-heading">
+              <h2 id="guardians-heading">Guardians</h2>
+              {detail.guardians.length === 0 ? (
+                <p className="muted">No guardian on record, so the family gets no text messages.</p>
+              ) : (
+                <ul className="stack">
+                  {detail.guardians.map((g) => (
+                    <li key={g.id}>
+                      <strong>{g.fullName}</strong>
+                      {g.relationship ? ", " + g.relationship : ""}
+                      {g.primary ? " (main contact)" : ""}
+                      <br />
+                      <span className="figures">{g.phone}</span>, texts in {g.smsLanguage === "sw" ? "Kiswahili" : "English"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+          <section className="panel" aria-labelledby="receipts-heading">
+            <h2 id="receipts-heading">Receipts</h2>
+            <ReceiptTable receipts={detail.receipts} pdfBase="/api/ledger/receipts/" caption={"Receipts for " + detail.student.fullName} />
+          </section>
+          <section className="panel" aria-labelledby="statement-heading">
+            <h2 id="statement-heading">Statement</h2>
+            <StatementTable lines={detail.statement} caption={"Account statement for " + detail.student.fullName} />
+          </section>
+        </>
+      )}
+    </>
+  );
+}

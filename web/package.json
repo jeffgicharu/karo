@@ -3,12 +3,14 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "site"
+    "site",
+    "app"
   ],
   "scripts": {
-    "build": "npm run build --workspace site",
-    "check": "npm run check --workspace site",
-    "dev": "npm run dev --workspace site"
+    "build": "npm run build --workspace site && npm run build --workspace app",
+    "check": "npm run check --workspace site && npm run check --workspace app",
+    "dev": "npm run dev --workspace site",
+    "dev:app": "npm run dev --workspace app"
   },
   "engines": {
     "node": ">=24"

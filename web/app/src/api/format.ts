@@ -1,0 +1,81 @@
+const NAIROBI = "Africa/Nairobi";
+
+const shillings = new Intl.NumberFormat("en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const exact = new Intl.NumberFormat("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 1500000 cents as "KES 15,000"; 1500050 as "KES 15,000.50". */
+export function kes(minor: number): string {
+  const value = minor / 100;
+  return "KES " + (minor % 100 === 0 ? shillings.format(value) : exact.format(value));
+}
+
+/** A balance in words a parent understands: owed, paid in full, or in credit. */
+export function balanceWords(minor: number): string {
+  if (minor > 0) return kes(minor) + " owed";
+  if (minor < 0) return kes(-minor) + " in credit";
+  return "Fully paid";
+}
+
+export function percent(rate: number): string {
+  return Math.round(rate * 1000) / 10 + "%";
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "short", year: "numeric", timeZone: NAIROBI });
+const longDateFormat = new Intl.DateTimeFormat("en-KE", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: NAIROBI,
+});
+const dateTimeFormat = new Intl.DateTimeFormat("en-KE", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: NAIROBI,
+});
+
+/** "2027-01-06" or an ISO moment, as "6 Jan 2027". Plain dates are read as calendar days, not moments. */
+export function date(value: string): string {
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + "T12:00:00Z") : new Date(value);
+  return dateFormat.format(parsed);
+}
+
+export function longDate(value: string): string {
+  return longDateFormat.format(new Date(value + "T12:00:00Z"));
+}
+
+export function dateTime(value: string): string {
+  return dateTimeFormat.format(new Date(value));
+}
+
+/** Today in Nairobi, as YYYY-MM-DD. */
+export function today(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: NAIROBI }).format(new Date());
+}
+
+export function daysBefore(isoDate: string, days: number): string {
+  const d = new Date(isoDate + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+export const channelLabel: Record<string, string> = {
+  MPESA_C2B: "M-Pesa",
+  BANK_FILE: "Bank statement",
+  BANK_FEED: "Bank feed",
+};
+
+export const methodLabel: Record<string, string> = {
+  EXACT_REFERENCE: "Automatic, exact admission number",
+  RULE: "Automatic, matching rules",
+  MANUAL: "By a bursar",
+  AI_ASSISTED: "By a bursar, with the AI suggestion",
+};
+
+export function plural(count: number, one: string, many: string = one + "s"): string {
+  return count.toLocaleString("en-KE") + " " + (count === 1 ? one : many);
+}
