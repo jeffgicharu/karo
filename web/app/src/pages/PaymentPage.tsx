@@ -10,6 +10,7 @@ import type { PaymentDetail, StudentRow, Suggestion } from "../api/types";
 import { useAnnounce } from "../components/Announcer";
 import { Dialog } from "../components/Dialog";
 import { TextAreaField, TextField } from "../components/Field";
+import { Words } from "../components/Words";
 import { LedgerTable } from "../components/LedgerTable";
 import { Money } from "../components/Money";
 import { PageHeader } from "../components/PageHeader";
@@ -146,7 +147,9 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
                 <p className="muted">Why:</p>
                 <ul>
                   {s.evidence.map((reason) => (
-                    <li key={reason}>{reason}</li>
+                    <li key={reason}>
+                      <Words text={reason} />
+                    </li>
                   ))}
                 </ul>
               </div>
@@ -249,7 +252,7 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
           <ul className="stack">
             {detail.decisions.map((d) => (
               <li key={d.decidedAt + d.action}>
-                <strong>{DECISION_LABEL[d.action] ?? d.action}</strong>, {dateTime(d.decidedAt)}: {d.reason}
+                <strong>{DECISION_LABEL[d.action] ?? d.action}</strong>, {dateTime(d.decidedAt)}: <Words text={d.reason} />
               </li>
             ))}
           </ul>

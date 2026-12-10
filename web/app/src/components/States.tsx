@@ -1,5 +1,6 @@
 import { CircleAlert, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
+import { Words } from "./Words";
 
 export function Loading({ what }: { what: string }) {
   return (
@@ -35,7 +36,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
     <div className="state">
       <Inbox size={28} aria-hidden="true" />
       <h3>{title}</h3>
-      {children && <p>{children}</p>}
+      {children && <p>{typeof children === "string" ? <Words text={children} /> : children}</p>}
     </div>
   );
 }

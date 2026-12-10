@@ -137,6 +137,7 @@ export interface StatementLine {
   chargedMinor: number;
   paidMinor: number;
   balanceAfterMinor: number;
+  items: { description: string; amountMinor: number }[];
 }
 
 export interface Receipt {

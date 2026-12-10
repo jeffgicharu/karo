@@ -79,16 +79,22 @@ export function HowToPay({ child }: { child: Child }) {
   }
   return (
     <div className="pay-how">
-      <h3>How to pay by M-Pesa</h3>
+      <h3>
+        How to pay by <span className="nowrap">M-Pesa</span>
+      </h3>
       <ol>
-        <li>Choose Lipa na M-Pesa, then Pay Bill.</li>
+        <li>
+          Choose Lipa na <span className="nowrap">M-Pesa</span>, then Pay Bill.
+        </li>
         <li>
           Business number: <CopyValue label="Business number" value={child.paybill} />
         </li>
         <li>
           Account number: <CopyValue label="Account number" value={child.admissionNumber} />
         </li>
-        <li>Enter the amount, then your M-Pesa PIN.</li>
+        <li>
+          Enter the amount, then your <span className="nowrap">M-Pesa</span> PIN.
+        </li>
       </ol>
       <p className="muted">{child.balanceMinor > 0 ? "Paying " + balanceWords(child.balanceMinor).replace(" owed", "") + " clears the balance. " : ""}You get a receipt by text message once the payment is applied.</p>
     </div>

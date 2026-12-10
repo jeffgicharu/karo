@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { Words } from "./Words";
 
 /** A list row for phones: the essentials on one line, the rest small beneath, the whole row a link. */
 export interface CompactRow {
@@ -89,7 +90,9 @@ export function LedgerTable<T>({
                     <span className="compact-row__title">{item.title}</span>
                     <span>{item.figure}</span>
                   </span>
-                  <span className="compact-row__detail">{item.detail}</span>
+                  <span className="compact-row__detail">
+                    {typeof item.detail === "string" ? <Words text={item.detail} /> : item.detail}
+                  </span>
                 </Link>
               </li>
             );

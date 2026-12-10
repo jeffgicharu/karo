@@ -32,7 +32,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="icon-button"
+      className="icon-button theme-toggle"
       aria-pressed={dark}
       onClick={() => {
         const next = dark ? "light" : "dark";
@@ -45,7 +45,7 @@ export function ThemeToggle() {
       }}
     >
       {dark ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
-      <span>Dark theme</span>
+      <span className="theme-toggle__label">Dark theme</span>
     </button>
   );
 }

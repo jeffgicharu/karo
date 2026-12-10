@@ -1,28 +1,11 @@
 import { FileText } from "lucide-react";
-import { channelLabel, date, dateTime } from "../api/format";
+import { channelLabel, date, dateTime, kes } from "../api/format";
 import type { Receipt, StatementLine } from "../api/types";
 import { LedgerTable } from "./LedgerTable";
 import { Balance, Money } from "./Money";
 import { Empty } from "./States";
 import { ReversedTag } from "./Tags";
-
-/** Document and payment codes, such as INV-000003, kept on one line. */
-function Words({ text }: { text: string }) {
-  const parts = text.split(/(\b[A-Z]{2,4}-\d{3,}\b)/);
-  return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <span key={i} className="figures">
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-    </>
-  );
-}
+import { Words } from "./Words";
 
 /** A student's account, line by line, the way a statement on paper reads. */
 export function StatementTable({ lines, caption }: { lines: StatementLine[]; caption: string }) {
@@ -34,7 +17,23 @@ export function StatementTable({ lines, caption }: { lines: StatementLine[]; cap
       rows={lines}
       columns={[
         { key: "date", header: "Date", cell: (l) => date(l.effectiveAt) },
-        { key: "what", header: "Details", rowHeader: true, cell: (l) => <Words text={l.details} /> },
+        {
+          key: "what",
+          header: "Details",
+          rowHeader: true,
+          cell: (l) => (
+            <span className="stack stack--s">
+              <span>
+                <Words text={l.details} />
+              </span>
+              {l.items.length > 0 && (
+                <span className="muted small">
+                  <Words text={l.items.map((item) => item.description + " " + kes(item.amountMinor)).join(" · ")} />
+                </span>
+              )}
+            </span>
+          ),
+        },
         { key: "charged", header: "Charged", numeric: true, cell: (l) => (l.chargedMinor ? <Money minor={l.chargedMinor} /> : "") },
         { key: "paid", header: "Paid", numeric: true, cell: (l) => (l.paidMinor ? <Money minor={l.paidMinor} /> : "") },
         { key: "balance", header: "Balance", numeric: true, cell: (l) => <Balance minor={l.balanceAfterMinor} /> },

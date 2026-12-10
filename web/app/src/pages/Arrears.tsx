@@ -184,7 +184,7 @@ export function Arrears() {
           />
         </section>
       )}
-      <RemindDialog open={reminding} onClose={() => setReminding(false)} />
+      {canRemind && <RemindDialog open={reminding} onClose={() => setReminding(false)} />}
     </>
   );
 }

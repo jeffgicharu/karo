@@ -13,7 +13,7 @@ const STUDENT = `query($id: ID!) {
   student(id: $id) {
     student { id admissionNumber fullName className active balanceMinor }
     guardians { id fullName phone relationship smsLanguage primary }
-    statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor }
+    statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor items { description amountMinor } }
     receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
   }
 }`;

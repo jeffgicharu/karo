@@ -8,6 +8,7 @@ import { ExportLinks } from "../components/Exports";
 import { SelectField, TextField } from "../components/Field";
 import { LedgerTable } from "../components/LedgerTable";
 import { PageHeader } from "../components/PageHeader";
+import { Words } from "../components/Words";
 import { Pagination } from "../components/Pagination";
 import { Empty, ErrorState, Loading } from "../components/States";
 
@@ -98,8 +99,13 @@ export function Audit() {
           value={draft.search}
           onChange={(e) => setDraft({ ...draft, search: e.target.value })}
         />
-        <TextField label="From" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-        <TextField label="To" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+        <fieldset className="field field--wide date-range">
+          <legend>Dates</legend>
+          <div className="date-range__fields">
+            <TextField label="From" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+            <TextField label="To" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+          </div>
+        </fieldset>
         <button type="submit" className="button filters__submit">
           Show
         </button>
@@ -124,7 +130,7 @@ export function Audit() {
               { key: "when", header: "When", cell: (e) => dateTime(e.occurredAt) },
               { key: "who", header: "Who", cell: (e) => e.actorName },
               { key: "what", header: "What", rowHeader: true, cell: (e) => e.actionLabel },
-              { key: "details", header: "Details", cell: (e) => e.summary },
+              { key: "details", header: "Details", cell: (e) => <Words text={e.summary} /> },
             ]}
           />
           <Pagination

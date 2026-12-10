@@ -13,7 +13,7 @@ import { HowToPay } from "./Family";
 const CHILD = `query($id: ID!) {
   myChild(id: $id) {
     child { studentId schoolName admissionNumber fullName className balanceMinor paybill }
-    statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor }
+    statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor items { description amountMinor } }
     receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
   }
 }`;

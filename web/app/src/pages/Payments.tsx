@@ -71,8 +71,13 @@ export function Payments() {
           <option value="BANK_FILE">Bank statement</option>
           <option value="BANK_FEED">Bank feed</option>
         </SelectField>
-        <TextField label="From" type="date" value={draft.from ?? ""} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-        <TextField label="To" type="date" value={draft.to ?? ""} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+        <fieldset className="field field--wide date-range">
+          <legend>Dates</legend>
+          <div className="date-range__fields">
+            <TextField label="From" type="date" value={draft.from ?? ""} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+            <TextField label="To" type="date" value={draft.to ?? ""} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+          </div>
+        </fieldset>
         <button type="submit" className="button filters__submit">
           Show payments
         </button>

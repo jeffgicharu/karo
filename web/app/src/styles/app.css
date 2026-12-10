@@ -220,6 +220,21 @@
     display: flex;
   }
 
+  /* The parent header stays on one line: the name gives way, and the theme button keeps only its icon (its
+     words stay for screen readers). */
+  .shell--simple .topbar__who {
+    display: none;
+  }
+
+  .shell--simple .theme-toggle__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .account--narrow {
     display: flex;
     flex-wrap: wrap;
@@ -401,11 +416,41 @@ a > svg {
   }
 }
 
-/* Lines the button up with the inputs, below their labels. */
+/* The button sits level with the inputs of its row: no field beside it carries a hint, so the row ends at
+   the inputs. On one column it simply follows the last field, with no gap. */
 .filters__submit {
-  align-self: start;
+  align-self: end;
   justify-self: start;
-  margin-top: calc(1em * 1.55 + var(--space-2xs));
+}
+
+/* A date range: one labelled group, From and To always side by side. */
+.date-range {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.date-range legend {
+  padding: 0;
+  margin-bottom: var(--space-2xs);
+}
+
+.date-range__fields {
+  display: grid;
+  /* Side by side when there is room, one above the other when not: always together, never overflowing. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-s);
+}
+
+.date-range__fields .input {
+  min-width: 0;
+}
+
+.date-range__fields label {
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
 }
 
 /* ---------- Surfaces ---------- */
@@ -443,6 +488,7 @@ a > svg {
 
 .grid--two {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  align-items: start;
 }
 
 /* A total, written the way a bookkeeper writes one: figure on top, double rule beneath. */
@@ -1003,6 +1049,15 @@ details.data-table summary {
 
 .muted {
   color: var(--ink-soft);
+}
+
+.small {
+  font-size: var(--step--1);
+  font-weight: 400;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .suggestion {
