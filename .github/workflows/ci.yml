@@ -193,7 +193,6 @@ jobs:
           exit 1
 
       - name: Record container memory on the server
-        continue-on-error: true
         env:
           HOST: ${{ vars.KARO_DEPLOY_HOST }}
           PORT: ${{ vars.KARO_DEPLOY_PORT || '22' }}
