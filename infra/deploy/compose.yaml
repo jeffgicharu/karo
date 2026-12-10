@@ -73,18 +73,51 @@ services:
       start_period: 60s
       retries: 6
 
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    networks: [karo]
+    # Sessions survive a Redis restart through the append-only file.
+    command: ["redis-server", "--maxmemory", "48mb", "--maxmemory-policy", "volatile-lru", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data
+    mem_limit: 64m
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
   gateway:
     <<: *service
     image: ghcr.io/jeffgicharu/karo-gateway:${KARO_VERSION:?release tag}
     environment:
+      KARO_DB_HOST: ${KARO_DB_HOST:?}
+      KARO_DB_PORT: ${KARO_DB_PORT:?}
+      KARO_DB_NAME: ${KARO_DB_NAME:?}
+      KARO_GATEWAY_DB_PASSWORD: ${KARO_GATEWAY_DB_PASSWORD:?}
+      KARO_REDIS_HOST: redis
+      KARO_ISSUER: https://karo.jeffgicharu.com
+      # Required in production; local runs set it empty and the gateway generates a temporary key.
+      KARO_JWT_SIGNING_KEY: ${KARO_JWT_SIGNING_KEY?signing key}
+      KARO_SECURE_COOKIES: "true"
+      KARO_DEMO_ENABLED: "true"
       KARO_INTAKE_URL: http://intake:8080
       KARO_LEDGER_URL: http://ledger:8080
       KARO_NOTIFY_URL: http://notify:8080
-      JAVA_OPTS: "-Xms96m -Xmx192m -XX:MaxMetaspaceSize=128m"
+      JAVA_OPTS: "-Xms128m -Xmx224m -XX:MaxMetaspaceSize=160m"
     ports:
       - "127.0.0.1:9100:8080"
-    mem_limit: 384m
+    mem_limit: 448m
     depends_on:
+      redis:
+        condition: service_healthy
       intake:
         condition: service_started
 
@@ -154,3 +187,4 @@ networks:
 
 volumes:
   kafka-data:
+  redis-data:
