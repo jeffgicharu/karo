@@ -19,20 +19,20 @@ type Query {
     "Today's collections, the current term, the review queue and arrears at a glance."
     overview: Overview!
     "Payments waiting for a person to decide, newest first, with suggestions."
-    reviewQueue(page: Int = 0, size: Int = 25): ReviewQueuePage!
+    reviewQueue(page: Int! = 0, size: Int! = 25): ReviewQueuePage!
     "Every payment received, newest first, filtered."
-    payments(filter: PaymentFilter, page: Int = 0, size: Int = 25): PaymentPage!
+    payments(filter: PaymentFilter, page: Int! = 0, size: Int! = 25): PaymentPage!
     "A payment with what was decided about it."
     payment(id: ID!): PaymentDetail
     "Students, by admission number."
-    students(search: String, classId: ID, page: Int = 0, size: Int = 25): StudentPage!
+    students(search: String, classId: ID, page: Int! = 0, size: Int! = 25): StudentPage!
     "A student with guardians, statement and receipts."
     student(id: ID!): StudentDetail
     classes: [SchoolClass!]!
     "Terms, newest first."
     terms: [Term!]!
     "Students who owe money, most owed first."
-    arrears(classId: ID, minimumBalanceMinor: Long, page: Int = 0, size: Int = 25): ArrearsPage!
+    arrears(classId: ID, minimumBalanceMinor: Long, page: Int! = 0, size: Int! = 25): ArrearsPage!
     "Arrears grouped by how long the oldest unpaid fee has been owed."
     arrearsAgeing: [AgeingBucket!]!
     "Billed, collected and outstanding for a term, by class. Without termId, the current term."
@@ -42,7 +42,7 @@ type Query {
     "How payments received in a period were placed."
     matchingStatistics(from: Date!, to: Date!): MatchingStatistics!
     "Who did what, newest first."
-    auditLog(filter: AuditFilter, page: Int = 0, size: Int = 25): AuditPage!
+    auditLog(filter: AuditFilter, page: Int! = 0, size: Int! = 25): AuditPage!
 
     # Parents. Children come from the verified phone number in the parent's sign-in.
 
