@@ -25,7 +25,6 @@ class ReceiptPdf {
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.UK);
     private static final Color INK = new Color(0x1F, 0x2A, 0x37);
     private static final Color MUTED = new Color(0x5B, 0x67, 0x75);
-    private static final Color RULE = new Color(0xC9, 0xD1, 0xDB);
     private static final Color STAMP = new Color(0xB4, 0x23, 0x18);
     private static final float MARGIN = 40;
     private static final float LABEL_WIDTH = 70;
@@ -40,7 +39,7 @@ class ReceiptPdf {
             describe(document, receipt);
             try (var out = new PDPageContentStream(document, page)) {
                 draw(
-                        new Canvas(out, page.getMediaBox().getWidth()),
+                        new PdfCanvas(out, page.getMediaBox().getWidth(), MARGIN),
                         receipt,
                         page.getMediaBox().getHeight() - 50);
             }
@@ -52,7 +51,7 @@ class ReceiptPdf {
         }
     }
 
-    private void draw(Canvas page, Receipts.Receipt receipt, float top) throws IOException {
+    private void draw(PdfCanvas page, Receipts.Receipt receipt, float top) throws IOException {
         float y = page.paragraph(bold, 15, MARGIN, top, page.width(), INK, receipt.schoolName());
         y -= 20;
         page.text(regular, 10, MARGIN, y, MUTED, "Official receipt");
@@ -110,7 +109,7 @@ class ReceiptPdf {
                         + receipt.schoolName() + ".");
     }
 
-    private float field(Canvas page, float y, String label, String value) throws IOException {
+    private float field(PdfCanvas page, float y, String label, String value) throws IOException {
         page.text(regular, 9, MARGIN, y, MUTED, label);
         float last = page.paragraph(regular, 11, MARGIN + LABEL_WIDTH, y, page.width() - LABEL_WIDTH, INK, value);
         return last - 18;
@@ -169,54 +168,5 @@ class ReceiptPdf {
             }
         }
         return out.toString();
-    }
-
-    /** Drawing helpers over one page's content stream, inside the page margins. */
-    private record Canvas(PDPageContentStream out, float pageWidth) {
-
-        float width() {
-            return pageWidth - 2 * MARGIN;
-        }
-
-        void text(PDType1Font font, float size, float x, float y, Color color, String text) throws IOException {
-            out.beginText();
-            out.setFont(font, size);
-            out.setNonStrokingColor(color);
-            out.newLineAtOffset(x, y);
-            out.showText(plain(text));
-            out.endText();
-        }
-
-        void textRight(PDType1Font font, float size, float y, Color color, String text) throws IOException {
-            float textWidth = font.getStringWidth(plain(text)) / 1000 * size;
-            text(font, size, pageWidth - MARGIN - textWidth, y, color, text);
-        }
-
-        /** Writes text wrapped to a width. Returns the baseline of the last line. */
-        float paragraph(PDType1Font font, float size, float x, float y, float maxWidth, Color color, String text)
-                throws IOException {
-            float line = y;
-            StringBuilder current = new StringBuilder();
-            for (String word : plain(text).split(" ")) {
-                String candidate = current.isEmpty() ? word : current + " " + word;
-                if (!current.isEmpty() && font.getStringWidth(candidate) / 1000 * size > maxWidth) {
-                    text(font, size, x, line, color, current.toString());
-                    line -= size * 1.35f;
-                    current = new StringBuilder(word);
-                } else {
-                    current = new StringBuilder(candidate);
-                }
-            }
-            text(font, size, x, line, color, current.toString());
-            return line;
-        }
-
-        void rule(float y) throws IOException {
-            out.setStrokingColor(RULE);
-            out.setLineWidth(0.75f);
-            out.moveTo(MARGIN, y);
-            out.lineTo(pageWidth - MARGIN, y);
-            out.stroke();
-        }
     }
 }

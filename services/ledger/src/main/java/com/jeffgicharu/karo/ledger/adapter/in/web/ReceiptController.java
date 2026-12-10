@@ -41,6 +41,22 @@ class ReceiptController {
         return pdf(receipts.forParent(caller.phone(), allocationId));
     }
 
+    @GetMapping("/students/{studentId}/statement.pdf")
+    @PreAuthorize("hasAnyRole('BURSAR', 'SCHOOL_ADMIN')")
+    @Operation(summary = "A student's statement of account, as PDF")
+    ResponseEntity<byte[]> statementForStaff(
+            @AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID studentId) {
+        return pdf(receipts.statementForSchool(caller.requireSchool(), studentId));
+    }
+
+    @GetMapping("/parent/children/{studentId}/statement.pdf")
+    @PreAuthorize("hasRole('PARENT')")
+    @Operation(summary = "One of the parent's own children's statement, as PDF")
+    ResponseEntity<byte[]> statementForParent(
+            @AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID studentId) {
+        return pdf(receipts.statementForParent(caller.phone(), studentId));
+    }
+
     private static ResponseEntity<byte[]> pdf(Receipts.Rendered receipt) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)

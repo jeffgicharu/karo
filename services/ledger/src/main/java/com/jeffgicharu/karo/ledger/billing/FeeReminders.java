@@ -95,5 +95,21 @@ public class FeeReminders {
         return new ReminderRun(runId, students.size(), now);
     }
 
+    /** When the school last sent reminders, and when it may send the next round. */
+    @Transactional(readOnly = true)
+    public ReminderStatus status(UUID schoolId) {
+        Instant now = clock.instant();
+        var last = jdbc.sql("select max(requested_at) from reminder_run where school_id = :school")
+                .param("school", schoolId)
+                .query(java.sql.Timestamp.class)
+                .optional()
+                .map(java.sql.Timestamp::toInstant)
+                .orElse(null);
+        Instant next = last == null ? now : last.plus(MINIMUM_GAP);
+        return new ReminderStatus(last, next.isBefore(now) ? now : next, last == null || !next.isAfter(now));
+    }
+
     public record ReminderRun(UUID id, int students, Instant requestedAt) {}
+
+    public record ReminderStatus(Instant lastRequestedAt, Instant nextAllowedAt, boolean canSendNow) {}
 }

@@ -46,6 +46,7 @@ public class Statements {
                             rs.getTimestamp("recorded_at").toInstant(),
                             rs.getString("entry_type"),
                             rs.getString("description"),
+                            details(rs.getString("entry_type"), rs.getString("description")),
                             debit ? amount : 0,
                             debit ? 0 : amount,
                             rs.getLong("balance_after_minor"));
@@ -59,11 +60,44 @@ public class Statements {
      * @param chargedMinor what this line added to the amount owed
      * @param paidMinor what this line took off it: payments, bursaries, discounts
      */
+    private static final java.util.regex.Pattern DOCUMENT_FIRST =
+            java.util.regex.Pattern.compile("^([A-Z]{2,4}-\\d+) (.+)$");
+
+    private static final java.util.regex.Pattern PAYMENT =
+            java.util.regex.Pattern.compile("^Payment (\\S+) applied to .+$");
+    private static final java.util.regex.Pattern REVERSAL =
+            java.util.regex.Pattern.compile("^Reversal of allocation to [^:]+: (.+)$");
+
+    /**
+     * A line as a family reads it: "Term 3 2026 fees · INV-000003" rather than the journal's
+     * "INV-000003 Term 3 2026 fees", "Payment QK7ABC1234" rather than "Payment QK7ABC1234 applied to MA-...".
+     */
+    static String details(String type, String description) {
+        if (description == null) {
+            return "";
+        }
+        var document = DOCUMENT_FIRST.matcher(description);
+        if (document.matches()) {
+            return document.group(2) + " · " + document.group(1);
+        }
+        var payment = PAYMENT.matcher(description);
+        if (payment.matches()) {
+            return "Payment " + payment.group(1);
+        }
+        var reversal = REVERSAL.matcher(description);
+        if (reversal.matches()) {
+            return "Payment taken back: " + reversal.group(1);
+        }
+        return description;
+    }
+
+    /** @param details the description written for families; see {@link #details} */
     public record Line(
             Instant effectiveAt,
             Instant recordedAt,
             String type,
             String description,
+            String details,
             long chargedMinor,
             long paidMinor,
             long balanceAfterMinor) {}

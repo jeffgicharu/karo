@@ -18,10 +18,60 @@ public class Receipts {
     private final JdbcClient jdbc;
     private final ParentView parents;
     private final ReceiptPdf pdf = new ReceiptPdf();
+    private final StatementPdf statementPdf = new StatementPdf();
+    private final com.jeffgicharu.karo.ledger.billing.Statements statements;
+    private final java.time.Clock clock;
 
-    public Receipts(JdbcClient jdbc, ParentView parents) {
+    public Receipts(
+            JdbcClient jdbc,
+            ParentView parents,
+            com.jeffgicharu.karo.ledger.billing.Statements statements,
+            java.time.Clock clock) {
         this.jdbc = jdbc;
         this.parents = parents;
+        this.statements = statements;
+        this.clock = clock;
+    }
+
+    /** A student's statement of account as PDF, for staff of their school. */
+    @Transactional(readOnly = true)
+    public Rendered statementForSchool(UUID schoolId, UUID studentId) {
+        return statement(schoolId, studentId);
+    }
+
+    /** A child's statement as PDF, for a parent whose phone is on the child's record. */
+    @Transactional(readOnly = true)
+    public Rendered statementForParent(String phone, UUID studentId) {
+        var child = parents.children(phone).stream()
+                .filter(c -> c.studentId().equals(studentId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Student"));
+        return statement(child.schoolId(), studentId);
+    }
+
+    private Rendered statement(UUID schoolId, UUID studentId) {
+        var statement = statements.forStudent(schoolId, studentId);
+        var header = jdbc.sql("""
+                        select sc.name as school_name, s.full_name, s.admission_number,
+                               c.name || coalesce(' ' || c.stream, '') as class_name,
+                               (select ca.account_number from collection_account ca
+                                where ca.school_id = sc.id and ca.channel = 'MPESA_PAYBILL'
+                                order by ca.created_at limit 1) as paybill
+                        from student s join school sc on sc.id = s.school_id
+                        left join school_class c on c.id = s.class_id
+                        where s.id = :student and s.school_id = :school
+                        """)
+                .param("student", studentId)
+                .param("school", schoolId)
+                .query((rs, n) -> new StatementPdf.Header(
+                        rs.getString("school_name"),
+                        rs.getString("full_name"),
+                        rs.getString("admission_number"),
+                        rs.getString("class_name"),
+                        rs.getString("paybill")))
+                .single();
+        String file = "statement-" + header.admissionNumber().replaceAll("[^A-Za-z0-9-]", "") + ".pdf";
+        return new Rendered(file, statementPdf.render(header, statement, clock.instant()));
     }
 
     @Transactional(readOnly = true)

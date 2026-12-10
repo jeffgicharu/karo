@@ -43,6 +43,8 @@ type Query {
     matchingStatistics(from: Date!, to: Date!): MatchingStatistics!
     "Who did what, newest first."
     auditLog(filter: AuditFilter, page: Int! = 0, size: Int! = 25): AuditPage!
+    "When fee reminders were last sent, and when the next round may go."
+    reminderStatus: ReminderStatus!
 
     # Parents. Children come from the verified phone number in the parent's sign-in.
 
@@ -273,7 +275,10 @@ type StatementLine {
     recordedAt: DateTime!
     "INVOICE, CHARGE, ALLOCATION, CREDIT or REVERSAL."
     type: String!
+    "As recorded in the journal."
     description: String!
+    "As a family reads it, such as Term 3 2026 fees · INV-000003."
+    details: String!
     chargedMinor: Long!
     paidMinor: Long!
     balanceAfterMinor: Long!
@@ -343,6 +348,14 @@ type MatchingStatistics {
     automaticRate: Float!
     "For payments a person placed, the median minutes from arrival to decision."
     medianMinutesToDecision: Float
+}
+
+type ReminderStatus {
+    "Null if the school has never sent reminders."
+    lastRequestedAt: DateTime
+    nextAllowedAt: DateTime!
+    "A school can send one round of reminders a day."
+    canSendNow: Boolean!
 }
 
 input AuditFilter {

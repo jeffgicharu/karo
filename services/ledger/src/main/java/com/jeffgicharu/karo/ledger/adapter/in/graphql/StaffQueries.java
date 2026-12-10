@@ -32,9 +32,16 @@ class StaffQueries {
     private final StudentDirectory directory;
     private final Statements statements;
     private final AuditLog audit;
+    private final com.jeffgicharu.karo.ledger.billing.FeeReminders reminders;
 
     StaffQueries(
-            Reports reports, ReviewQueue queue, StudentDirectory directory, Statements statements, AuditLog audit) {
+            Reports reports,
+            ReviewQueue queue,
+            StudentDirectory directory,
+            Statements statements,
+            AuditLog audit,
+            com.jeffgicharu.karo.ledger.billing.FeeReminders reminders) {
+        this.reminders = reminders;
         this.reports = reports;
         this.queue = queue;
         this.directory = directory;
@@ -165,6 +172,12 @@ class StaffQueries {
             criteria = new AuditLog.Filter(action, filter.from(), filter.until(), filter.search());
         }
         return audit.entries(caller.requireSchool(), criteria, page(page), size(size));
+    }
+
+    @QueryMapping
+    com.jeffgicharu.karo.ledger.billing.FeeReminders.ReminderStatus reminderStatus(
+            @AuthenticationPrincipal KaroPrincipal caller) {
+        return reminders.status(caller.requireSchool());
     }
 
     @SchemaMapping(typeName = "AuditEntry", field = "actionLabel")

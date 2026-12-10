@@ -139,6 +139,40 @@ class ReceiptsTest {
     }
 
     @Test
+    void printsAStatementForStaffAndForTheRightParentOnly() throws Exception {
+        UUID student = jdbc.sql("select id from student where school_id = :s")
+                .param("s", school)
+                .query(UUID.class)
+                .single();
+
+        byte[] pdf = mvc.perform(
+                        get("/students/{id}/statement.pdf", student).header("Authorization", TestTokens.bursar(school)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition", "inline; filename=\"statement-MA-2024-0031.pdf\""))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        assertThat(text(pdf))
+                .contains("Statement of account")
+                .contains("Faith Wanjiru Mwangi")
+                .contains("Term 1 tuition")
+                .contains("Payment QK7ABC1234")
+                .contains("29,000.00")
+                .contains("Balance owed")
+                .contains("14,000.00")
+                .contains("business number " + paybill)
+                .contains("Page 1 of 1");
+
+        mvc.perform(get("/parent/children/{id}/statement.pdf", student)
+                        .header("Authorization", TestTokens.parent(parentPhone)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/parent/children/{id}/statement.pdf", student)
+                        .header("Authorization", TestTokens.parent("254799999998")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void showsAParentOnlyTheirOwnChildrensReceipts() throws Exception {
         mvc.perform(get("/parent/receipts/{id}", allocation).header("Authorization", TestTokens.parent(parentPhone)))
                 .andExpect(status().isOk())
