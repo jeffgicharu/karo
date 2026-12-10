@@ -1,0 +1,425 @@
+[
+  {
+    "id": "C01",
+    "reference": "MA-2023-0142",
+    "narrative": null,
+    "payerName": "GRACE OTIENO",
+    "payerPhone": null,
+    "amountMinor": 1850000,
+    "expected": [
+      "MA-2023-0142"
+    ],
+    "note": "exact admission number"
+  },
+  {
+    "id": "C02",
+    "reference": "ma2023 0142",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 500000,
+    "expected": [
+      "MA-2023-0142"
+    ],
+    "note": "admission number, odd spacing"
+  },
+  {
+    "id": "C03",
+    "reference": "MA-2023-0124",
+    "narrative": null,
+    "payerName": "GRACE OTIENO",
+    "payerPhone": null,
+    "amountMinor": 1850000,
+    "expected": [
+      "MA-2023-0142"
+    ],
+    "note": "transposed digits, payer is the guardian"
+  },
+  {
+    "id": "C04",
+    "reference": "0412",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 1950000,
+    "expected": [
+      "MA-2023-0412"
+    ],
+    "note": "last digits only"
+  },
+  {
+    "id": "C05",
+    "reference": "fees",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": "254711000102",
+    "amountMinor": 750000,
+    "expected": [
+      "MA-2023-0157"
+    ],
+    "note": "guardian's phone, amount clears balance"
+  },
+  {
+    "id": "C06",
+    "reference": "brian fees",
+    "narrative": null,
+    "payerName": "MARY KIPROTICH",
+    "payerPhone": null,
+    "amountMinor": 750000,
+    "expected": [
+      "MA-2023-0157"
+    ],
+    "note": "ambiguous first name, payer is guardian"
+  },
+  {
+    "id": "C07",
+    "reference": "brian grade 5",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 1000000,
+    "expected": [
+      "MA-2024-0215"
+    ],
+    "note": "ambiguous first name, class decides"
+  },
+  {
+    "id": "C08",
+    "reference": "mwangi kids",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": "254711000104",
+    "amountMinor": 5800000,
+    "expected": [
+      "MA-2024-0031",
+      "MA-2024-0032"
+    ],
+    "note": "siblings split by guardian phone"
+  },
+  {
+    "id": "C09",
+    "reference": "faith and kevin",
+    "narrative": null,
+    "payerName": "JAMES MWANGI",
+    "payerPhone": null,
+    "amountMinor": 3000000,
+    "expected": [
+      "MA-2024-0031",
+      "MA-2024-0032"
+    ],
+    "note": "both sibling names"
+  },
+  {
+    "id": "C10",
+    "reference": "219 halima",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2200000,
+    "expected": [
+      "MA-2022-0219"
+    ],
+    "note": "admission ending and first name"
+  },
+  {
+    "id": "C11",
+    "reference": null,
+    "narrative": "CASH DEP HALIMA ABDI GRADE 8",
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2200000,
+    "expected": [
+      "MA-2022-0219"
+    ],
+    "note": "bank narrative with full name"
+  },
+  {
+    "id": "C12",
+    "reference": "shiku",
+    "narrative": null,
+    "payerName": "LUCY KAMAU",
+    "payerPhone": null,
+    "amountMinor": 1950000,
+    "expected": [
+      "MA-2023-0412"
+    ],
+    "note": "nickname for Wanjiku, payer's surname"
+  },
+  {
+    "id": "C13",
+    "reference": "Ackieng Otieno",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 1000000,
+    "expected": [
+      "MA-2023-0142"
+    ],
+    "note": "misspelled name"
+  },
+  {
+    "id": "C14",
+    "reference": "ada ya shule wycliffe",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2000000,
+    "expected": [
+      "MA-2023-0161"
+    ],
+    "note": "Swahili: school fees for Wycliffe"
+  },
+  {
+    "id": "C15",
+    "reference": "FEES",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 1500000,
+    "expected": [],
+    "note": "no information"
+  },
+  {
+    "id": "C16",
+    "reference": "payment",
+    "narrative": null,
+    "payerName": "UNKNOWN PAYER",
+    "payerPhone": null,
+    "amountMinor": 300000,
+    "expected": [],
+    "note": "no information, unknown payer"
+  },
+  {
+    "id": "C17",
+    "reference": "school fees for Tom",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2000000,
+    "expected": [],
+    "note": "name of nobody at the school"
+  },
+  {
+    "id": "C18",
+    "reference": "baraka imani",
+    "narrative": null,
+    "payerName": "ESTHER AKINYI",
+    "payerPhone": null,
+    "amountMinor": 4800000,
+    "expected": [
+      "MA-2025-0019",
+      "MA-2025-0020"
+    ],
+    "note": "siblings by first names"
+  },
+  {
+    "id": "C19",
+    "reference": "odhiambo",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": "254711000111",
+    "amountMinor": 2400000,
+    "expected": [],
+    "note": "siblings' surname from their guardian's phone; amount covers one child, so either: abstain"
+  },
+  {
+    "id": "C20",
+    "reference": null,
+    "narrative": "EFT FROM MOSES OCHIENG FEES SHARON",
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2150000,
+    "expected": [
+      "MA-2024-0222"
+    ],
+    "note": "narrative with guardian and child"
+  },
+  {
+    "id": "C21",
+    "reference": "sharon",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2150000,
+    "expected": [
+      "MA-2024-0222"
+    ],
+    "note": "unique first name, amount clears balance"
+  },
+  {
+    "id": "C22",
+    "reference": "achieng",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 1000000,
+    "expected": [],
+    "note": "ambiguous: a first name and a surname"
+  },
+  {
+    "id": "C23",
+    "reference": "MOHAMED",
+    "narrative": null,
+    "payerName": "FATUMA HASSAN",
+    "payerPhone": null,
+    "amountMinor": 2300000,
+    "expected": [
+      "MA-2022-0301"
+    ],
+    "note": "first name, payer is guardian"
+  },
+  {
+    "id": "C24",
+    "reference": "adm 88",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2200000,
+    "expected": [
+      "MA-2022-0088"
+    ],
+    "note": "short admission ending"
+  },
+  {
+    "id": "C25",
+    "reference": "Dennis Kiplagat 6E",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2700000,
+    "expected": [
+      "MA-2023-0277"
+    ],
+    "note": "full name and class shorthand"
+  },
+  {
+    "id": "C26",
+    "reference": "kiprono",
+    "narrative": null,
+    "payerName": "HELLEN CHELANGAT",
+    "payerPhone": null,
+    "amountMinor": 1950000,
+    "expected": [
+      "MA-2023-0405"
+    ],
+    "note": "surname only, payer is guardian"
+  },
+  {
+    "id": "C27",
+    "reference": "purity",
+    "narrative": null,
+    "payerName": "FRANCIS GITAU",
+    "payerPhone": null,
+    "amountMinor": 1000000,
+    "expected": [
+      "MA-2024-0150"
+    ],
+    "note": "first name, part payment"
+  },
+  {
+    "id": "C28",
+    "reference": null,
+    "narrative": "AGENCY DEPOSIT 0711000119 VICTOR",
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2300000,
+    "expected": [
+      "MA-2022-0190"
+    ],
+    "note": "guardian phone in narrative"
+  },
+  {
+    "id": "C29",
+    "reference": "liam kimani",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2400000,
+    "expected": [
+      "MA-2025-0071"
+    ],
+    "note": "full name"
+  },
+  {
+    "id": "C30",
+    "reference": "collins omondi gr5",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2100000,
+    "expected": [
+      "MA-2024-0092"
+    ],
+    "note": "full name and class"
+  },
+  {
+    "id": "C31",
+    "reference": "MA-2024-0118 term 1",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2150000,
+    "expected": [
+      "MA-2024-0118"
+    ],
+    "note": "admission number with extra words"
+  },
+  {
+    "id": "C32",
+    "reference": "ian",
+    "narrative": null,
+    "payerName": "CATHERINE KAWIRA",
+    "payerPhone": null,
+    "amountMinor": 2500000,
+    "expected": [
+      "MA-2025-0044"
+    ],
+    "note": "short first name, payer is guardian"
+  },
+  {
+    "id": "C33",
+    "reference": "chepkoech mercy",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 1850000,
+    "expected": [
+      "MA-2023-0333"
+    ],
+    "note": "name in reverse order"
+  },
+  {
+    "id": "C34",
+    "reference": "joy chebet grade one",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 2650000,
+    "expected": [
+      "MA-2025-0008"
+    ],
+    "note": "class written in words"
+  },
+  {
+    "id": "C35",
+    "reference": "ann",
+    "narrative": null,
+    "payerName": null,
+    "payerPhone": null,
+    "amountMinor": 500000,
+    "expected": [],
+    "note": "very short name, nothing else"
+  },
+  {
+    "id": "C36",
+    "reference": "for natasha",
+    "narrative": null,
+    "payerName": "PETER NJOROGE",
+    "payerPhone": null,
+    "amountMinor": 2600000,
+    "expected": [
+      "MA-2024-0047"
+    ],
+    "note": "first name, payer is guardian"
+  }
+]

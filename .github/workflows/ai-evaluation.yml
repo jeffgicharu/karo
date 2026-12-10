@@ -1,0 +1,65 @@
+name: AI matching evaluation
+
+# Measures the AI matching assistant on the labelled evaluation set, against the real Claude API. Each run
+# costs about US$0.35, so it runs monthly and when started by hand, not on every push.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 1 * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Evaluate AI matching
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check that a key is configured
+        id: key
+        env:
+          KEY: ${{ secrets.KARO_ANTHROPIC_KEY }}
+        run: |
+          if [[ -n $KEY ]]; then echo "present=true" >> "$GITHUB_OUTPUT"; else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::KARO_ANTHROPIC_KEY is not set; skipping the evaluation."
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.present == 'true'
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.key.outputs.present == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        if: steps.key.outputs.present == 'true'
+        with:
+          cache-read-only: true
+
+      - name: Run the evaluation
+        if: steps.key.outputs.present == 'true'
+        env:
+          KARO_ANTHROPIC_KEY: ${{ secrets.KARO_ANTHROPIC_KEY }}
+          KARO_ANTHROPIC_WORKSPACE_ID: ${{ vars.KARO_ANTHROPIC_WORKSPACE_ID }}
+        run: |
+          ./gradlew :services:ledger:aiEval :services:ledger:test --tests '*RulesEvaluationTest'
+          {
+            cat services/ledger/build/reports/matching-eval/ai.md
+            echo
+            cat services/ledger/build/reports/matching-eval/rules.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.key.outputs.present == 'true'
+        with:
+          name: matching-evaluation
+          path: services/ledger/build/reports/matching-eval/
+          retention-days: 90

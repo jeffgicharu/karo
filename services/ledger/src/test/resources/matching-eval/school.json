@@ -1,0 +1,293 @@
+{
+  "school": "Synthetic school for the matching evaluation. All names and numbers are invented.",
+  "students": [
+    {
+      "admissionNumber": "MA-2023-0142",
+      "fullName": "Achieng Otieno",
+      "className": "Grade 7 East",
+      "balanceMinor": 1850000,
+      "guardians": [
+        {
+          "fullName": "Grace Otieno",
+          "phone": "254711000101"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2023-0157",
+      "fullName": "Brian Kiprotich",
+      "className": "Grade 7 East",
+      "balanceMinor": 750000,
+      "guardians": [
+        {
+          "fullName": "Mary Kiprotich",
+          "phone": "254711000102"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0215",
+      "fullName": "Brian Mutua",
+      "className": "Grade 5 West",
+      "balanceMinor": 2100000,
+      "guardians": [
+        {
+          "fullName": "Joseph Mutua",
+          "phone": "254711000103"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0031",
+      "fullName": "Faith Wanjiru Mwangi",
+      "className": "Grade 6 West",
+      "balanceMinor": 2900000,
+      "guardians": [
+        {
+          "fullName": "James Mwangi",
+          "phone": "254711000104"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0032",
+      "fullName": "Kevin Mwangi",
+      "className": "Grade 4 North",
+      "balanceMinor": 2900000,
+      "guardians": [
+        {
+          "fullName": "James Mwangi",
+          "phone": "254711000104"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2022-0219",
+      "fullName": "Halima Abdi",
+      "className": "Grade 8 East",
+      "balanceMinor": 2200000,
+      "guardians": [
+        {
+          "fullName": "Amina Abdi",
+          "phone": "254711000105"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2025-0008",
+      "fullName": "Joy Chebet",
+      "className": "Grade 1 South",
+      "balanceMinor": 2650000,
+      "guardians": [
+        {
+          "fullName": "Daniel Chebet",
+          "phone": "254711000106"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2023-0161",
+      "fullName": "Wycliffe Ouma",
+      "className": "Grade 7 East",
+      "balanceMinor": 2000000,
+      "guardians": [
+        {
+          "fullName": "Rose Ouma",
+          "phone": "254711000107"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0047",
+      "fullName": "Natasha Njeri",
+      "className": "Grade 6 West",
+      "balanceMinor": 2600000,
+      "guardians": [
+        {
+          "fullName": "Peter Njoroge",
+          "phone": "254711000108"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2023-0412",
+      "fullName": "Wanjiku Kamau",
+      "className": "Grade 7 West",
+      "balanceMinor": 1950000,
+      "guardians": [
+        {
+          "fullName": "Lucy Wairimu Kamau",
+          "phone": "254711000109"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2022-0301",
+      "fullName": "Mohamed Hassan",
+      "className": "Grade 8 West",
+      "balanceMinor": 2300000,
+      "guardians": [
+        {
+          "fullName": "Fatuma Hassan",
+          "phone": "254711000110"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2025-0019",
+      "fullName": "Baraka Odhiambo",
+      "className": "Grade 1 South",
+      "balanceMinor": 2400000,
+      "guardians": [
+        {
+          "fullName": "Esther Akinyi",
+          "phone": "254711000111"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2025-0020",
+      "fullName": "Imani Odhiambo",
+      "className": "Grade 3 North",
+      "balanceMinor": 2400000,
+      "guardians": [
+        {
+          "fullName": "Esther Akinyi",
+          "phone": "254711000111"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0118",
+      "fullName": "Cynthia Wambui",
+      "className": "Grade 5 East",
+      "balanceMinor": 2150000,
+      "guardians": [
+        {
+          "fullName": "John Kariuki",
+          "phone": "254711000112"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2023-0277",
+      "fullName": "Dennis Kiplagat",
+      "className": "Grade 6 East",
+      "balanceMinor": 2700000,
+      "guardians": [
+        {
+          "fullName": "Ruth Jepchirchir",
+          "phone": "254711000113"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2022-0088",
+      "fullName": "Ann Muthoni",
+      "className": "Grade 8 East",
+      "balanceMinor": 2200000,
+      "guardians": [
+        {
+          "fullName": "Margaret Nyambura",
+          "phone": "254711000114"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0092",
+      "fullName": "Collins Omondi",
+      "className": "Grade 5 West",
+      "balanceMinor": 2100000,
+      "guardians": [
+        {
+          "fullName": "Sarah Atieno Omondi",
+          "phone": "254711000115"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2023-0333",
+      "fullName": "Mercy Chepkoech",
+      "className": "Grade 7 West",
+      "balanceMinor": 1850000,
+      "guardians": [
+        {
+          "fullName": "Samuel Rotich",
+          "phone": "254711000116"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2025-0044",
+      "fullName": "Ian Mwenda",
+      "className": "Grade 2 North",
+      "balanceMinor": 2500000,
+      "guardians": [
+        {
+          "fullName": "Catherine Kawira",
+          "phone": "254711000117"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0150",
+      "fullName": "Purity Nduta",
+      "className": "Grade 4 South",
+      "balanceMinor": 2350000,
+      "guardians": [
+        {
+          "fullName": "Francis Gitau",
+          "phone": "254711000118"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2022-0190",
+      "fullName": "Victor Wekesa",
+      "className": "Grade 8 West",
+      "balanceMinor": 2300000,
+      "guardians": [
+        {
+          "fullName": "Agnes Nekesa",
+          "phone": "254711000119"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2023-0405",
+      "fullName": "Kelvin Kiprono",
+      "className": "Grade 7 West",
+      "balanceMinor": 1950000,
+      "guardians": [
+        {
+          "fullName": "Hellen Chelangat",
+          "phone": "254711000120"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2024-0222",
+      "fullName": "Sharon Achieng",
+      "className": "Grade 5 East",
+      "balanceMinor": 2150000,
+      "guardians": [
+        {
+          "fullName": "Moses Ochieng",
+          "phone": "254711000121"
+        }
+      ]
+    },
+    {
+      "admissionNumber": "MA-2025-0071",
+      "fullName": "Liam Kimani",
+      "className": "Grade 1 South",
+      "balanceMinor": 2400000,
+      "guardians": [
+        {
+          "fullName": "Beatrice Wanjiru",
+          "phone": "254711000122"
+        }
+      ]
+    }
+  ]
+}

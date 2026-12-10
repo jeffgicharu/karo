@@ -19,3 +19,22 @@ dependencies {
     testImplementation(libs.boot.starter.webmvc.test)
     testImplementation(libs.boot.starter.security.test)
 }
+
+tasks.named<Test>("test") {
+    useJUnitPlatform {
+        excludeTags("ai-eval")
+    }
+}
+
+// Measures the AI matching assistant against the real Claude API. Costs money: run deliberately.
+val aiEval by tasks.registering(Test::class) {
+    description = "Runs the AI matching evaluation against the Claude API (needs KARO_ANTHROPIC_KEY)."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("ai-eval")
+    }
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = true
+}
