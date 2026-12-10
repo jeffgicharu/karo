@@ -50,6 +50,12 @@ public class MessagingAutoConfiguration {
         return new OutboxRelay(jdbc, transactions, kafka, properties.outbox(), meters);
     }
 
+    @Bean
+    @ConditionalOnMissingBean
+    DeadLetterReplay deadLetterReplay(KafkaAdmin admin, KafkaTemplate<String, String> kafka) {
+        return new DeadLetterReplay(admin, kafka);
+    }
+
     @Bean(name = "kafkaHealthIndicator")
     @ConditionalOnMissingBean(name = "kafkaHealthIndicator")
     KafkaHealthIndicator kafkaHealthIndicator(KafkaAdmin admin) {
