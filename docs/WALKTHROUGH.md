@@ -86,14 +86,14 @@ reads the headers (`InboundEvent.from`), parses the payload and calls `PaymentRe
    unknown paybill is stored as `UNROUTED` for the platform operator, and nothing is booked.
 3. **Record the payment** in the ledger's own `payment` table, with its own unique key as a second guard.
 4. **Book the receipt.** A journal entry: debit *M-Pesa paybill*, credit *Unapplied receipts*.
-5. **Try to match.** `AccountReferences.normalise` turns `"ma 2023-0142"` into `MA20230142`; the student
-   table has the same normalised key as a generated column. If a student matches:
+5. **Try to match.** `review/PaymentMatching.java` scores the payment against the school's students
+   (section 9 explains how). If the rules are sure about exactly one student:
 6. **Allocate.** `PaymentAllocator.allocate` books a second entry, debit *Unapplied receipts* and credit
-   the student's own account, and records who decided (`system:matching`), how (`EXACT_REFERENCE`), how
-   sure (1.0) and why.
+   the student's own account, and records who decided (`system:matching`), how (`EXACT_REFERENCE` or
+   `RULE`), how sure, and why.
 
-If no student matches, the money stays in *Unapplied receipts* and the payment shows as `UNMATCHED` in the
-bursar's queue.
+If the rules are not sure, the money stays in *Unapplied receipts*, the ranked suggestions are saved, and
+the payment shows as `UNMATCHED` in the bursar's review queue.
 
 ### Step 6: the parent is told
 
@@ -268,7 +268,80 @@ Many Kenyan banks still offer corporate statements as SOAP services. `simulators
 
 ---
 
-## 9. When something fails: dead letters
+## 9. Matching messy payments, and the AI assistant
+
+Parents type whatever they like in the account box: `"ma 2023-0142"`, `"fees"`, `"brian grade 5"`,
+`"shiku"`. Matching happens in three layers, and only the first ever moves money on its own.
+
+### Layer 1: the rules
+
+`domain/matching/MatchingEngine.java` is plain Java with no database, so it is easy to test. For each
+candidate student it collects pieces of evidence, each with a weight, listed in `Evidence.java`. Some
+examples:
+
+- the reference is the admission number: 1.0;
+- the payment came from a guardian's phone: 0.8;
+- the student's full name is in the reference: 0.75;
+- the payer's name matches a guardian's: 0.35;
+- the amount is exactly what the student owes: 0.3.
+
+The weights are combined as probabilities ("noisy-OR"): two 60% signals make 84%, not 120%. Each piece of
+evidence is kept as a sentence, so the bursar sees *why* a student was suggested.
+
+A payment is applied automatically only when three things are all true: it is for one student (never a
+split between siblings), the confidence is at least 0.9, and the best suggestion leads the next one by at
+least 0.2. The thresholds are settings (`MatchingProperties`).
+
+### Layer 2: the review queue
+
+Everything else waits in the queue (`review/ReviewQueue.java`) with up to five ranked suggestions. The
+bursar can accept one, split the payment between siblings, choose another student, ask for a refund, or
+dismiss a wrong suggestion. Every decision is recorded with who made it and why. A mistake is fixed by a
+reversing entry, never by editing (section 3).
+
+### Layer 3: the AI assistant
+
+For payments the rules could not place at all, `ledger/ai/AiSuggestionWorker.java` asks Claude, in the
+background, a few payments at a time. Its answer becomes one more suggestion in the queue, marked as the
+AI's, with a one- or two-sentence explanation. **It never applies anything.** A bursar who accepts it is
+recorded as deciding `AI_ASSISTED`.
+
+What the model is sent, in `SuggestionPrompt.java`: the payment's reference, narrative, payer name and
+amount, and for each candidate the admission number, name, class, balance and guardians' names. It is never
+sent a phone number: Karo works out locally whether the payer's phone belongs to a guardian, and the model
+sees only that yes or no. Candidates are called S1, S2 and so on.
+
+What comes back, in `ClaudeSuggester.java`: a fixed JSON shape (structured outputs), checked before it is
+used. Each code must be a real candidate, no student may appear twice, and the shares must fit inside the
+payment. Anything else is thrown away and recorded as invalid. Confidence is capped at 0.95.
+
+The money guards, in `AiSpend.java` and the worker:
+
+- off unless switched on and given a key for Karo's own Anthropic workspace;
+- a hard monthly budget of US$4, counted from the token usage of every call (the workspace itself stops at
+  US$5, so Karo stops first);
+- at most 20 calls an hour;
+- one call per payment, with one retry after six hours if the call failed;
+- a payment identical to a recent one (same school, reference, phone and amount) reuses the earlier answer
+  for free.
+
+### How well it works
+
+`services/ledger/src/test/resources/matching-eval/` holds a synthetic school and 36 messy payments, each
+labelled with the students it is really for. For some the right answer is "nobody: leave it to the bursar".
+
+- The rules are measured on every build (`RulesEvaluationTest`). The rule that must never break: nothing is
+  applied automatically to the wrong student. Today the rules' top suggestion is right for 29 of 36.
+- The assistant is measured by hand or once a month in GitHub Actions (`./gradlew :services:ledger:aiEval`),
+  because each run costs about 35 US cents. The first run got 35 of 36 right, at about 0.9 US cents a
+  payment. The one miss was a guess on a three-letter name with nothing else to go on, which is exactly why
+  its answers stay suggestions.
+
+The reports are in `docs/evaluation/`. The reasoning is in ADR 17.
+
+---
+
+## 10. When something fails: dead letters
 
 If the ledger cannot process an event, it retries 5 times with growing pauses. Then the event is parked in
 `payments.received.v1.dlt` with the error in its headers, and the ledger moves on to the next one. Nothing
@@ -280,7 +353,7 @@ succeeded. The runbook is `docs/runbooks/dead-letters.md`.
 
 ---
 
-## 10. Why each big decision was made
+## 11. Why each big decision was made
 
 The full reasoning is in `docs/adr/`. The short versions:
 
@@ -296,10 +369,11 @@ The full reasoning is in `docs/adr/`. The short versions:
 | Sessions at the edge, JWTs inside (ADR 14) | No tokens in the browser; services still check who is calling | Tokens in the browser |
 | JPA for set-up, SQL for the books (ADR 15) | Forms and filters suit JPA; balances need exact SQL | One style everywhere |
 | SOAP feed polled with a cursor (ADR 16) | What Kenyan banks actually offer; crash-safe | REST, or push |
+| AI suggests, people decide (ADR 17) | A confident wrong match moves a family's money; review is cheap | Let the model apply sure matches |
 
 ---
 
-## 11. Questions you will be asked
+## 12. Questions you will be asked
 
 **"What happens if Kafka goes down during the term-start rush?"**
 Intake keeps accepting payments: they are committed to PostgreSQL with their outbox rows. The relay retries
@@ -337,6 +411,23 @@ cross the line and expect a 404.
 **"What stops someone enumerating parents' phone numbers through the sign-in form?"**
 The response is identical for registered and unregistered numbers, and requests are rate-limited per number
 and per address. A code is only sent to a real guardian's phone.
+
+**"Why doesn't the AI apply matches it is sure about?"**
+Because "sure" is the model's own opinion. A wrong automatic match puts one family's fees on another
+child's account, and someone has to notice and reverse it. Accepting a suggestion is one click. The
+evaluation shows the model is usually right, and the one confident mistake in it is the argument for
+keeping a person in the loop.
+
+**"What does the AI cost, and what stops it running away?"**
+About 0.9 US cents a payment. A hard monthly cap, counted from the recorded token usage of every call, stops
+it at US$4, below the Anthropic workspace's own US$5 limit. There is also an hourly limit, one call per
+payment, and free reuse for identical payments. When the cap is reached, payments simply wait for the
+bursar, as they would without the feature.
+
+**"Are you sending parents' data to a third party?"**
+Only what the matching needs: the reference text, amount, payer name, and the candidates' names, classes
+and balances. No phone numbers ever leave Karo; only a yes or no for "is the payer a guardian of this
+student". All the data in the demo is invented.
 
 **"Why is M-Pesa validation set to always accept?"**
 Rejecting sends the parent's money back over a typo. Karo's job is to deal with messy references, so it

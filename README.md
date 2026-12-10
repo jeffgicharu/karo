@@ -32,6 +32,19 @@ retries a callback or the same bank file is uploaded twice.
 
 The reasoning behind each major choice is recorded in [`docs/adr`](docs/adr).
 
+## Matching
+
+Explainable rules score each payment against the school's students: admission numbers, guardians' phones
+and names, students' names, the amount owed. A payment is applied on its own only when the rules are sure
+about a single student. Everything else waits in the bursar's review queue with ranked suggestions and the
+reasons for each.
+
+For payments the rules cannot place at all, an optional assistant built on Claude adds one more
+suggestion: it reads nicknames, misspellings and Swahili the way a bursar would. It never applies a payment,
+never receives a phone number, and stops at a hard monthly budget. Both the rules and the assistant are
+measured on a labelled evaluation set; results are in [`docs/evaluation`](docs/evaluation) and the design
+in [ADR 17](docs/adr/0017-ai-assisted-matching.md).
+
 ## Running it locally
 
 You need Docker and a JDK (17 or later) to run Gradle. The build downloads Java 21 if you don't
@@ -57,4 +70,5 @@ docker compose -f infra/compose/compose.yaml down
 ## Tech stack
 
 Java 21, Spring Boot 4.2, Spring Cloud Gateway, Spring Kafka, Apache Kafka 4 (KRaft), PostgreSQL 17,
-Flyway, Redis, Testcontainers, Gradle (Kotlin DSL), Docker and GitHub Actions.
+Flyway, Redis, Spring Web Services, the Anthropic Java SDK, Testcontainers, Gradle (Kotlin DSL), Docker and
+GitHub Actions.
