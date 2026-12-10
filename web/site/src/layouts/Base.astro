@@ -112,11 +112,14 @@ const pages = [
     border-bottom: 1px solid var(--rule);
   }
 
+  /* On phones the links wrap onto a line of their own under the wordmark, in the order they are read. */
   .site-header__inner {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-l);
+    gap: 0 var(--space-l);
     min-height: 4.25rem;
+    padding-block: var(--space-2xs);
   }
 
   .wordmark {
@@ -145,7 +148,8 @@ const pages = [
 
   .site-nav ul {
     display: flex;
-    gap: var(--space-l);
+    flex-wrap: wrap;
+    gap: 0 var(--space-m);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -170,13 +174,22 @@ const pages = [
     text-underline-offset: 0.45em;
   }
 
-  .site-nav li:not(:last-child) {
-    display: none;
+  /* On phones: the wordmark and theme button share the first line, the links take the second. */
+  @media (max-width: 51.99rem) {
+    .wordmark {
+      min-height: 3rem;
+      align-items: center;
+    }
+
+    .site-nav {
+      order: 2;
+      flex-basis: 100%;
+    }
   }
 
   @media (min-width: 52rem) {
-    .site-nav li:not(:last-child) {
-      display: list-item;
+    .site-nav ul {
+      gap: var(--space-l);
     }
 
     .wordmark__gloss {

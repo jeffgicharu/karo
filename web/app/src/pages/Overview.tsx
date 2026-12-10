@@ -4,7 +4,7 @@ import { channelPhrase, date, dateTime, kes, longDate, percent, plural, today } 
 import { graphql } from "../api/graphql";
 import type { DayCollection, Payment, TermSummary } from "../api/types";
 import { Bars } from "../components/Charts";
-import { Words } from "../components/Words";
+import { TypedAccount } from "../components/Words";
 import { LedgerTable } from "../components/LedgerTable";
 import { Money } from "../components/Money";
 import { PageHeader } from "../components/PageHeader";
@@ -18,7 +18,7 @@ const OVERVIEW = `{
            classes { classId className students billedMinor collectedMinor outstandingMinor rate } }
     queue { payments waitingMinor }
     arrears { students owedMinor upcomingMinor upcomingDueOn }
-    recentPayments { id channel externalReference accountReference amountMinor paidAt payerName status }
+    recentPayments { id channel externalReference accountReference narrative amountMinor paidAt payerName status }
   }
 }`;
 
@@ -158,7 +158,7 @@ function OverviewBody({ data }: { data: OverviewData["overview"] }) {
                   </Link>
                 ),
               },
-              { key: "typed", header: "Account typed", cell: (p) => (p.accountReference ? <Words text={p.accountReference} /> : <span className="muted">None</span>) },
+              { key: "typed", header: "Account typed", cell: (p) => <TypedAccount payment={p} /> },
               { key: "payer", header: "Payer", cell: (p) => p.payerName || <span className="muted">Not given</span> },
               { key: "amount", header: "Amount", numeric: true, cell: (p) => <Money minor={p.amountMinor} /> },
               { key: "status", header: "Status", cell: (p) => <PaymentStatus status={p.status} /> },

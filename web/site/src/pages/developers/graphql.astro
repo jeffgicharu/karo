@@ -160,11 +160,11 @@ const kindLabel = { object: "Type", input: "Input", enum: "Enum", scalar: "Scala
       <form class="workbench" data-explorer>
         <div class="workbench__input">
           <label class="workbench__label" for="gql-query">Query</label>
-          <textarea id="gql-query" name="query" rows="18" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" data-query
+          <textarea id="gql-query" name="query" rows="18" spellcheck="false" autocomplete="off" autocapitalize="off" data-query
             >{first.query}</textarea
           >
           <label class="workbench__label" for="gql-variables">Variables <span class="workbench__hint">as JSON, optional</span></label>
-          <textarea id="gql-variables" name="variables" rows="3" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" data-variables
+          <textarea id="gql-variables" name="variables" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" data-variables
             >{first.variables}</textarea
           >
           <div class="workbench__actions">
@@ -184,7 +184,7 @@ const kindLabel = { object: "Type", input: "Input", enum: "Enum", scalar: "Scala
     <section class="reference" aria-labelledby="reference-title">
       <h2 id="reference-title">Schema reference</h2>
       <p class="reference__note">
-        Every query and type the ledger serves. Amounts are <code>Long</code> cents; changes go through the
+        Every query and type the ledger serves. Amounts are <code>Long</code> cents; changes go through the{" "}
         <a href="/developers/">REST API</a>.
       </p>
       <div class="reference__filter">

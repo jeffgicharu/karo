@@ -115,14 +115,14 @@ const sonarLabels: Record<string, string> = {
           <tr>
             <th scope="col">Module</th>
             <th scope="col" class="num">Tests</th>
-            <th scope="col" class="num">Against real infrastructure</th>
+            <th scope="col" class="num">Against real databases</th>
           </tr>
         </thead>
         <tbody>
           {
             tests.map((module) => (
               <tr>
-                <th scope="row"><code>{module.module}</code></th>
+                <th scope="row"><code>{module.module.split("/").map((part, i) => (i === 0 ? <span class="part">{part}</span> : <><wbr /><span class="part">/{part}</span></>))}</code></th>
                 <td class="num">{module.tests}</td>
                 <td class="num">{module.integration}</td>
               </tr>
@@ -242,7 +242,7 @@ const sonarLabels: Record<string, string> = {
         <h2 id="memory-title">The memory budget</h2>
         <p class="block__lead">
           All of Karo shares one server with a 4 GB budget. Every container has a hard limit; together they come to{" "}
-          {(totalMemory / 1024).toFixed(2)} GB.
+          {number.format(totalMemory)} MB, about {(totalMemory / 1024).toFixed(1)} GB.
         </p>
         <table class="figures-table">
           <caption class="visually-hidden">Memory limit of each container</caption>
@@ -412,13 +412,21 @@ const sonarLabels: Record<string, string> = {
     font-weight: 600;
     border-bottom: 4px double var(--ink);
   }
+  .figures-table td.num {
+    white-space: nowrap;
+  }
   .figures-table .num {
     text-align: right;
     font-family: var(--font-figures);
     font-variant-numeric: tabular-nums;
   }
+  /* Module names break only at their slashes, never inside a word. */
   .figures-table code {
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .figures-table .part {
+    white-space: nowrap;
   }
 
   .stats {
@@ -453,6 +461,12 @@ const sonarLabels: Record<string, string> = {
   .pair {
     display: grid;
     gap: 0 var(--space-2xl);
+    align-items: start;
+  }
+  /* Inside a pair every section keeps its top space, so both columns start level. */
+  .pair > .block,
+  .pair > .block:first-child {
+    margin-top: var(--space-2xl);
   }
   @media (min-width: 64rem) {
     .pair {

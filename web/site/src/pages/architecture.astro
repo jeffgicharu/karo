@@ -417,6 +417,12 @@ const decisions = [
   .pair {
     display: grid;
     gap: 0 var(--space-2xl);
+    align-items: start;
+  }
+  /* Inside a pair every section keeps its top space, so both columns start level. */
+  .pair > .block,
+  .pair > .block:first-child {
+    margin-top: var(--space-2xl);
   }
   @media (min-width: 64rem) {
     .pair {
