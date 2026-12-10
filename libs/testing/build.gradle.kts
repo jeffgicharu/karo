@@ -10,4 +10,5 @@ dependencies {
     api(libs.boot.starter.test)
     api(libs.awaitility)
     implementation(libs.boot.starter.kafka)
+    api(project(":libs:service-security"))
 }

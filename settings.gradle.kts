@@ -23,6 +23,7 @@ dependencyResolutionManagement {
 include(
     "libs:events",
     "libs:messaging",
+    "libs:service-security",
     "libs:testing",
     "services:gateway",
     "services:intake",
