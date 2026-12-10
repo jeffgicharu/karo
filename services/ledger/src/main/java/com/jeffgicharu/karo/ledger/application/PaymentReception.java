@@ -5,13 +5,11 @@ import com.jeffgicharu.karo.ledger.domain.accounting.ChartOfAccounts;
 import com.jeffgicharu.karo.ledger.domain.accounting.EntryType;
 import com.jeffgicharu.karo.ledger.domain.accounting.JournalEntryDraft;
 import com.jeffgicharu.karo.ledger.domain.accounting.PostingLine;
-import com.jeffgicharu.karo.ledger.domain.matching.AccountReferences;
-import com.jeffgicharu.karo.ledger.domain.payment.AllocationMethod;
 import com.jeffgicharu.karo.ledger.domain.school.CollectionAccount;
 import com.jeffgicharu.karo.ledger.domain.school.CollectionChannel;
+import com.jeffgicharu.karo.ledger.review.PaymentMatching;
 import com.jeffgicharu.karo.messaging.ProcessedEvents;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>The collection account it was paid into decides the school. Unknown accounts are parked for the
  *       platform operator.
  *   <li>A receipt entry puts the money in the school's books as unapplied.
- *   <li>If the payer's reference is a student's admission number, the money is applied to that student
- *       straight away. Otherwise the payment waits in the review queue.
+ *   <li>The matching rules look for the student. If they are sure, the money is applied straight away;
+ *       otherwise the payment waits in the review queue with ranked suggestions.
  * </ol>
  *
  * Everything happens in one transaction together with claiming the event, so a redelivered event changes
@@ -44,29 +42,26 @@ public class PaymentReception {
 
     private final ProcessedEvents processedEvents;
     private final Schools schools;
-    private final Students students;
     private final Payments payments;
     private final LedgerAccounts accounts;
     private final Journal journal;
-    private final PaymentAllocator allocator;
+    private final PaymentMatching matching;
     private final MeterRegistry meters;
 
     public PaymentReception(
             ProcessedEvents processedEvents,
             Schools schools,
-            Students students,
             Payments payments,
             LedgerAccounts accounts,
             Journal journal,
-            PaymentAllocator allocator,
+            PaymentMatching matching,
             MeterRegistry meters) {
         this.processedEvents = processedEvents;
         this.schools = schools;
-        this.students = students;
         this.payments = payments;
         this.accounts = accounts;
         this.journal = journal;
-        this.allocator = allocator;
+        this.matching = matching;
         this.meters = meters;
     }
 
@@ -95,24 +90,8 @@ public class PaymentReception {
         }
         postReceipt(schoolId, account.get(), payment);
 
-        String key = AccountReferences.normalise(payment.accountReference());
-        var student = key.isEmpty()
-                ? Optional.<com.jeffgicharu.karo.ledger.domain.student.Student>empty()
-                : students.findByAdmissionKey(schoolId, key);
-        if (student.isEmpty()) {
-            count("unmatched");
-            return;
-        }
-        allocator.allocate(new PaymentAllocator.AllocationRequest(
-                schoolId,
-                payment.paymentId(),
-                student.get().id(),
-                payment.amountMinor(),
-                AllocationMethod.EXACT_REFERENCE,
-                BigDecimal.ONE,
-                "The payer's reference \"" + payment.accountReference() + "\" is this student's admission number",
-                MATCHER));
-        count("matched");
+        boolean applied = matching.match(schoolId, payment);
+        count(applied ? "matched" : "unmatched");
     }
 
     private void postReceipt(UUID schoolId, CollectionAccount account, PaymentReceived payment) {

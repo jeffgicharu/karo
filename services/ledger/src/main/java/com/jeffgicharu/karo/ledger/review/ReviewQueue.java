@@ -1,0 +1,350 @@
+package com.jeffgicharu.karo.ledger.review;
+
+import com.jeffgicharu.karo.ledger.application.AllocationRejectedException;
+import com.jeffgicharu.karo.ledger.application.Journal;
+import com.jeffgicharu.karo.ledger.application.LedgerAccounts;
+import com.jeffgicharu.karo.ledger.application.PaymentAllocator;
+import com.jeffgicharu.karo.ledger.application.Students;
+import com.jeffgicharu.karo.ledger.domain.accounting.ChartOfAccounts;
+import com.jeffgicharu.karo.ledger.domain.accounting.EntryType;
+import com.jeffgicharu.karo.ledger.domain.accounting.JournalEntryDraft;
+import com.jeffgicharu.karo.ledger.domain.accounting.PostingLine;
+import com.jeffgicharu.karo.ledger.domain.payment.AllocationMethod;
+import com.jeffgicharu.karo.ledger.setup.NotFoundException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The bursar's queue of payments that were not applied automatically, and every decision they can make on
+ * one: apply it (to one student or split between several), dismiss a suggestion, flag it for refund, or
+ * reverse an earlier allocation. Each decision records who made it and why.
+ */
+@Service
+public class ReviewQueue {
+
+    private final JdbcClient jdbc;
+    private final PaymentSuggestions suggestions;
+    private final PaymentAllocator allocator;
+    private final Students students;
+    private final LedgerAccounts accounts;
+    private final Journal journal;
+    private final JsonMapper json;
+
+    public ReviewQueue(
+            JdbcClient jdbc,
+            PaymentSuggestions suggestions,
+            PaymentAllocator allocator,
+            Students students,
+            LedgerAccounts accounts,
+            Journal journal,
+            JsonMapper json) {
+        this.jdbc = jdbc;
+        this.suggestions = suggestions;
+        this.allocator = allocator;
+        this.students = students;
+        this.accounts = accounts;
+        this.journal = journal;
+        this.json = json;
+    }
+
+    @Transactional(readOnly = true)
+    public QueuePage queue(UUID schoolId, int page, int size) {
+        List<PaymentSummary> items = jdbc
+                .sql(PAYMENT_SELECT + """
+                                 where school_id = :school and status in ('UNMATCHED', 'PARTIALLY_ALLOCATED')
+                                 order by paid_at desc, id
+                                 limit :size offset :offset
+                                """)
+                .param("school", schoolId)
+                .param("size", size)
+                .param("offset", page * size)
+                .query((rs, n) -> summary(rs))
+                .list()
+                .stream()
+                .map(p -> p.withSuggestions(suggestions.active(schoolId, p.id())))
+                .toList();
+        long total = jdbc.sql(
+                        "select count(*) from payment where school_id = :school and status in ('UNMATCHED', 'PARTIALLY_ALLOCATED')")
+                .param("school", schoolId)
+                .query(Long.class)
+                .single();
+        long waitingMinor =
+                jdbc.sql("""
+                        select coalesce(sum(unallocated_minor), 0) from payment
+                        where school_id = :school and status in ('UNMATCHED', 'PARTIALLY_ALLOCATED')
+                        """).param("school", schoolId).query(Long.class).single();
+        return new QueuePage(items, page, size, total, waitingMinor);
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentDetail payment(UUID schoolId, UUID paymentId) {
+        PaymentSummary summary = jdbc.sql(PAYMENT_SELECT + " where school_id = :school and id = :id")
+                .param("school", schoolId)
+                .param("id", paymentId)
+                .query((rs, n) -> summary(rs))
+                .optional()
+                .orElseThrow(() -> new NotFoundException("Payment"))
+                .withSuggestions(suggestions.active(schoolId, paymentId));
+        List<AllocationView> allocations = jdbc.sql("""
+                        select a.id, a.student_id, s.admission_number, s.full_name, a.amount_minor, a.method, a.confidence,
+                               a.reason, a.decided_by, a.decided_at, a.reversed_at
+                        from payment_allocation a join student s on s.id = a.student_id
+                        where a.school_id = :school and a.payment_id = :payment
+                        order by a.decided_at
+                        """)
+                .param("school", schoolId)
+                .param("payment", paymentId)
+                .query((rs, n) -> new AllocationView(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("student_id", UUID.class),
+                        rs.getString("admission_number"),
+                        rs.getString("full_name"),
+                        rs.getLong("amount_minor"),
+                        rs.getString("method"),
+                        rs.getBigDecimal("confidence") == null
+                                ? null
+                                : rs.getBigDecimal("confidence").doubleValue(),
+                        rs.getString("reason"),
+                        rs.getString("decided_by"),
+                        rs.getTimestamp("decided_at").toInstant(),
+                        rs.getTimestamp("reversed_at") == null
+                                ? null
+                                : rs.getTimestamp("reversed_at").toInstant()))
+                .list();
+        List<DecisionView> decisions = jdbc.sql("""
+                        select action, reason, decided_by, decided_at from payment_decision
+                        where school_id = :school and payment_id = :payment order by decided_at
+                        """)
+                .param("school", schoolId)
+                .param("payment", paymentId)
+                .query((rs, n) -> new DecisionView(
+                        rs.getString("action"),
+                        rs.getString("reason"),
+                        rs.getString("decided_by"),
+                        rs.getTimestamp("decided_at").toInstant()))
+                .list();
+        return new PaymentDetail(summary, allocations, decisions);
+    }
+
+    /**
+     * Applies a payment as the bursar decides: to one student, or split. With {@code suggestionId}, the
+     * decision is recorded as accepting that suggestion.
+     */
+    @Transactional
+    public void allocate(
+            UUID schoolId, UUID paymentId, List<Share> shares, String reason, UUID suggestionId, String decidedBy) {
+        if (shares.isEmpty()) {
+            throw new AllocationRejectedException("Choose at least one student");
+        }
+        AllocationMethod method = AllocationMethod.MANUAL;
+        BigDecimal confidence = null;
+        if (suggestionId != null) {
+            var suggestion = suggestions
+                    .find(schoolId, paymentId, suggestionId)
+                    .orElseThrow(() -> new NotFoundException("Suggestion"));
+            method = suggestion.source() == PaymentSuggestions.Source.AI
+                    ? AllocationMethod.AI_ASSISTED
+                    : AllocationMethod.MANUAL;
+            confidence = BigDecimal.valueOf(suggestion.confidence()).setScale(3, RoundingMode.HALF_UP);
+        }
+        for (Share share : shares) {
+            allocator.allocate(new PaymentAllocator.AllocationRequest(
+                    schoolId,
+                    paymentId,
+                    share.studentId(),
+                    share.amountMinor(),
+                    method,
+                    confidence,
+                    reason,
+                    decidedBy));
+        }
+    }
+
+    /**
+     * Flags the unapplied part of a payment for the school to refund outside Karo. The money stays in
+     * unapplied receipts until the refund shows up in the school's own books.
+     */
+    @Transactional
+    public void requestRefund(UUID schoolId, UUID paymentId, String reason, String decidedBy) {
+        int updated =
+                jdbc.sql("""
+                        update payment set status = 'REFUND_REQUESTED'
+                        where id = :id and school_id = :school and status in ('UNMATCHED', 'PARTIALLY_ALLOCATED')
+                        """).param("id", paymentId).param("school", schoolId).update();
+        if (updated != 1) {
+            throw new AllocationRejectedException("Only a payment with money left to apply can be flagged for refund");
+        }
+        decide(schoolId, paymentId, "REFUND_REQUESTED", reason, decidedBy, null);
+    }
+
+    @Transactional
+    public void dismissSuggestion(UUID schoolId, UUID paymentId, UUID suggestionId, String reason, String decidedBy) {
+        if (!suggestions.dismiss(schoolId, paymentId, suggestionId, decidedBy)) {
+            throw new NotFoundException("Suggestion");
+        }
+        decide(schoolId, paymentId, "SUGGESTION_DISMISSED", reason, decidedBy, Map.of("suggestionId", suggestionId));
+    }
+
+    /**
+     * Undoes an allocation made in error. The original allocation and its journal entry stay; an opposite
+     * entry moves the money back to unapplied receipts and the payment returns to the queue.
+     */
+    @Transactional
+    public void reverseAllocation(UUID schoolId, UUID allocationId, String reason, String decidedBy) {
+        var allocation = jdbc.sql("""
+                        select payment_id, student_id, amount_minor, journal_entry_id from payment_allocation
+                        where id = :id and school_id = :school and reversed_at is null
+                        for update
+                        """)
+                .param("id", allocationId)
+                .param("school", schoolId)
+                .query((rs, n) -> new Object[] {
+                    rs.getObject("payment_id", UUID.class),
+                    rs.getObject("student_id", UUID.class),
+                    rs.getLong("amount_minor"),
+                    rs.getObject("journal_entry_id", UUID.class)
+                })
+                .optional()
+                .orElseThrow(() -> new NotFoundException("Allocation"));
+        UUID paymentId = (UUID) allocation[0];
+        UUID studentId = (UUID) allocation[1];
+        long amount = (long) allocation[2];
+        UUID original = (UUID) allocation[3];
+        var student = students.findById(schoolId, studentId).orElseThrow(() -> new NotFoundException("Student"));
+        UUID reversal = journal.post(new JournalEntryDraft(
+                schoolId,
+                EntryType.REVERSAL,
+                "Reversal of allocation to " + student.admissionNumber() + ": " + reason,
+                Instant.now(),
+                decidedBy,
+                "PAYMENT",
+                paymentId,
+                List.of(
+                        PostingLine.debit(student.receivableAccountId(), amount),
+                        PostingLine.credit(accounts.idOf(schoolId, ChartOfAccounts.UNAPPLIED_RECEIPTS), amount))));
+        jdbc.sql("update payment_allocation set reversed_at = now(), reversal_entry_id = :entry where id = :id")
+                .param("entry", reversal)
+                .param("id", allocationId)
+                .update();
+        jdbc.sql("""
+                        update payment set unallocated_minor = unallocated_minor + :amount,
+                               status = case when unallocated_minor + :amount = amount_minor then 'UNMATCHED'
+                                             else 'PARTIALLY_ALLOCATED' end
+                        where id = :id and school_id = :school
+                        """)
+                .param("amount", amount)
+                .param("id", paymentId)
+                .param("school", schoolId)
+                .update();
+        decide(
+                schoolId,
+                paymentId,
+                "ALLOCATION_REVERSED",
+                reason,
+                decidedBy,
+                Map.of("allocationId", allocationId, "reverses", original));
+    }
+
+    private void decide(
+            UUID schoolId, UUID paymentId, String action, String reason, String decidedBy, Map<String, ?> details) {
+        jdbc.sql("""
+                        insert into payment_decision (id, school_id, payment_id, action, reason, decided_by, details)
+                        values (:id, :school, :payment, :action, :reason, :by, cast(:details as jsonb))
+                        """)
+                .param("id", UUID.randomUUID())
+                .param("school", schoolId)
+                .param("payment", paymentId)
+                .param("action", action)
+                .param("reason", reason)
+                .param("by", decidedBy)
+                .param("details", details == null ? null : json.writeValueAsString(details))
+                .update();
+    }
+
+    private static final String PAYMENT_SELECT = """
+            select id, channel, collection_account, external_reference, account_reference, amount_minor,
+                   unallocated_minor, paid_at, payer_name, payer_phone, narrative, status
+            from payment
+            """;
+
+    private static PaymentSummary summary(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new PaymentSummary(
+                rs.getObject("id", UUID.class),
+                rs.getString("channel"),
+                rs.getString("collection_account"),
+                rs.getString("external_reference"),
+                rs.getString("account_reference"),
+                rs.getLong("amount_minor"),
+                rs.getLong("unallocated_minor"),
+                rs.getTimestamp("paid_at").toInstant(),
+                rs.getString("payer_name"),
+                rs.getString("payer_phone"),
+                rs.getString("narrative"),
+                rs.getString("status"),
+                List.of());
+    }
+
+    public record Share(UUID studentId, long amountMinor) {}
+
+    public record PaymentSummary(
+            UUID id,
+            String channel,
+            String collectionAccount,
+            String externalReference,
+            String accountReference,
+            long amountMinor,
+            long unallocatedMinor,
+            Instant paidAt,
+            String payerName,
+            String payerPhone,
+            String narrative,
+            String status,
+            List<PaymentSuggestions.StoredSuggestion> suggestions) {
+
+        PaymentSummary withSuggestions(List<PaymentSuggestions.StoredSuggestion> found) {
+            return new PaymentSummary(
+                    id,
+                    channel,
+                    collectionAccount,
+                    externalReference,
+                    accountReference,
+                    amountMinor,
+                    unallocatedMinor,
+                    paidAt,
+                    payerName,
+                    payerPhone,
+                    narrative,
+                    status,
+                    found);
+        }
+    }
+
+    /** @param waitingMinor the total not yet applied across the queue: the school's unapplied receipts */
+    public record QueuePage(List<PaymentSummary> items, int page, int size, long total, long waitingMinor) {}
+
+    public record AllocationView(
+            UUID id,
+            UUID studentId,
+            String admissionNumber,
+            String fullName,
+            long amountMinor,
+            String method,
+            Double confidence,
+            String reason,
+            String decidedBy,
+            Instant decidedAt,
+            Instant reversedAt) {}
+
+    public record DecisionView(String action, String reason, String decidedBy, Instant decidedAt) {}
+
+    public record PaymentDetail(
+            PaymentSummary payment, List<AllocationView> allocations, List<DecisionView> decisions) {}
+}
