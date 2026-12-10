@@ -16,6 +16,10 @@ spring:
       minimum-idle: 2
   flyway:
     schemas: ${KARO_INTAKE_DB_SCHEMA:karo_intake}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   kafka:
     bootstrap-servers: ${KARO_KAFKA_BOOTSTRAP:localhost:9092}
     producer:
@@ -38,6 +42,14 @@ karo:
     short-code: ${KARO_DARAJA_SHORT_CODE:600984}
     public-base-url: ${KARO_PUBLIC_BASE_URL:http://localhost:9100}/api/intake
     register-on-startup: ${KARO_DARAJA_REGISTER_ON_STARTUP:false}
+
+  security:
+    issuer: ${KARO_ISSUER:http://localhost:9100}
+    jwk-set-uri: ${KARO_JWKS_URL:http://localhost:9100/oauth2/jwks}
+    # Safaricom's callbacks carry no token; the secret in their path is checked instead.
+    public-paths: /c2b/**
+  services:
+    ledger: ${KARO_LEDGER_URL:http://localhost:9120}
 
 server:
   port: ${PORT:9110}
