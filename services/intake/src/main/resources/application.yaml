@@ -43,6 +43,13 @@ karo:
     public-base-url: ${KARO_PUBLIC_BASE_URL:http://localhost:9100}/api/intake
     register-on-startup: ${KARO_DARAJA_REGISTER_ON_STARTUP:false}
 
+  bank-feed:
+    enabled: ${KARO_BANK_FEED_ENABLED:false}
+    endpoint: ${KARO_BANK_FEED_URL:http://localhost:9150/ws}
+    username: ${KARO_BANK_FEED_USERNAME:karo}
+    password: ${KARO_BANK_FEED_PASSWORD:harambee-feed-local}
+    poll-interval: ${KARO_BANK_FEED_POLL_INTERVAL:30s}
+    accounts: ${KARO_BANK_FEED_ACCOUNTS:}
   security:
     issuer: ${KARO_ISSUER:http://localhost:9100}
     jwk-set-uri: ${KARO_JWKS_URL:http://localhost:9100/oauth2/jwks}
