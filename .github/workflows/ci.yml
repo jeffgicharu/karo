@@ -166,6 +166,7 @@ jobs:
           DARAJA_CONSUMER_SECRET: ${{ secrets.DARAJA_CONSUMER_SECRET }}
           KARO_ANTHROPIC_KEY: ${{ secrets.KARO_ANTHROPIC_KEY }}
           KARO_ANTHROPIC_WORKSPACE_ID: ${{ vars.KARO_ANTHROPIC_WORKSPACE_ID }}
+          AT_API_KEY: ${{ secrets.AT_API_KEY }}
           # The demo school's paybill is the Daraja sandbox shortcode intake registers its callbacks for.
           KARO_DEMO_MPESA_SHORT_CODE: ${{ vars.KARO_DARAJA_SHORT_CODE }}
         run: |
@@ -178,7 +179,7 @@ jobs:
           {
             for name in GHCR_USER GHCR_TOKEN KARO_DARAJA_CALLBACK_TOKEN KARO_JWT_SIGNING_KEY \
                         DARAJA_CONSUMER_KEY DARAJA_CONSUMER_SECRET KARO_ANTHROPIC_KEY KARO_ANTHROPIC_WORKSPACE_ID \
-                        KARO_DEMO_MPESA_SHORT_CODE; do
+                        AT_API_KEY KARO_DEMO_MPESA_SHORT_CODE; do
               value=${!name}
               [[ -n $value ]] && printf '%s=%s\n' "$name" "$value"
             done
