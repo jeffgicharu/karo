@@ -191,3 +191,18 @@ jobs:
             sleep 10
           done
           exit 1
+
+      - name: Record container memory on the server
+        continue-on-error: true
+        env:
+          HOST: ${{ vars.KARO_DEPLOY_HOST }}
+          PORT: ${{ vars.KARO_DEPLOY_PORT || '22' }}
+        run: |
+          {
+            echo "### Memory after deploying ${GITHUB_SHA:0:7}"
+            echo
+            echo '```'
+            ssh -i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 "karo@$HOST" status < /dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

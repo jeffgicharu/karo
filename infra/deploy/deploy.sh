@@ -5,6 +5,7 @@
 # the forced command of the CI deploy key, so running it is the only thing that key can do.
 #
 # CI calls:   ssh karo@<server> deploy <40-character git SHA>  < secrets
+#             ssh karo@<server> status       (read-only: containers, health and memory)
 #
 # stdin carries KEY=VALUE lines, one per line. GHCR_USER and GHCR_TOKEN are required: a short-lived
 # token the workflow uses to pull the release's images. Every other key must be on the allow-list
@@ -62,7 +63,18 @@ is_allowed() {
 
 # 1. The command and its single argument.
 read -r -a words <<<"${SSH_ORIGINAL_COMMAND:-$*}"
-[[ ${#words[@]} -eq 2 && ${words[0]} == deploy ]] || die "usage: deploy <40-character git SHA>"
+
+if [[ ${#words[@]} -eq 1 && ${words[0]} == status ]]; then
+  # Read-only report for capacity tracking. Touches only Karo's containers.
+  docker ps --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}\t{{.Status}}'
+  echo
+  mapfile -t containers < <(docker ps --quiet --filter "label=com.docker.compose.project=$PROJECT")
+  ((${#containers[@]})) || exit 0
+  docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}' "${containers[@]}"
+  exit 0
+fi
+
+[[ ${#words[@]} -eq 2 && ${words[0]} == deploy ]] || die "usage: deploy <40-character git SHA> | status"
 readonly TAG=${words[1]}
 [[ $TAG =~ ^[0-9a-f]{40}$ ]] || die "the release tag must be a 40-character lowercase git SHA"
 
