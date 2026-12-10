@@ -134,7 +134,7 @@ In words:
 ## Running it
 
 Production is Docker Compose on a single shared server, with a 4 GB memory budget for all of Karo
-([capacity](runbooks/capacity.md)). GitHub Actions builds, tests and pushes images on every push to `main`.
+([deployment](deployment.md), [capacity](runbooks/capacity.md)). GitHub Actions builds, tests and pushes images on every push to `main`.
 It then deploys through an SSH key that can only run the deploy script, which rolls back automatically if
 the new release does not become healthy (ADR 13).
 

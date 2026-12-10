@@ -62,7 +62,8 @@ the real M-Pesa callback and bank feed. Every school, student and payment in it 
 has the [API reference](https://karo.jeffgicharu.com/developers/), a
 [GraphQL explorer](https://karo.jeffgicharu.com/developers/graphql/), the
 [architecture](https://karo.jeffgicharu.com/architecture/) and the
-[engineering figures](https://karo.jeffgicharu.com/engineering/), including a load test.
+[engineering figures](https://karo.jeffgicharu.com/engineering/), including a load test. How production runs, as a
+model, is in [`docs/deployment.md`](docs/deployment.md).
 
 ## Running it locally
 
