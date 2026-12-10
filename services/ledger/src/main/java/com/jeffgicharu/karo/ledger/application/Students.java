@@ -8,7 +8,7 @@ import java.util.UUID;
 public interface Students {
 
     /** Stores a new student; the receivable account is opened separately. */
-    void insert(UUID studentId, UUID schoolId, String admissionNumber, String fullName, String className);
+    void insert(UUID studentId, UUID schoolId, String admissionNumber, String fullName, UUID classId);
 
     /**
      * Finds a student by normalised admission number within one school.

@@ -68,7 +68,7 @@ class PaymentReceptionTest {
         paybill = String.valueOf(600_000 + (int) (Math.random() * 99_999));
         schoolId = onboarding.createSchool("Mwangaza Academy", "mwangaza-" + UUID.randomUUID());
         onboarding.addPaybill(schoolId, paybill);
-        achieng = registration.register(schoolId, "MA-2023-0142", "Achieng Otieno", "Grade 7 East");
+        achieng = registration.register(schoolId, "MA-2023-0142", "Achieng Otieno", null);
     }
 
     @Test
@@ -168,7 +168,7 @@ class PaymentReceptionTest {
         PaymentReceived payment = payment("FEES", 300_000);
         receive(payment);
         UUID otherSchool = onboarding.createSchool("Baraka Hills School", "baraka-" + UUID.randomUUID());
-        Student outsider = registration.register(otherSchool, "BH-001", "Otieno Baraka", "Form 1");
+        Student outsider = registration.register(otherSchool, "BH-001", "Otieno Baraka", null);
 
         assertThatThrownBy(() -> allocator.allocate(new PaymentAllocator.AllocationRequest(
                         schoolId,

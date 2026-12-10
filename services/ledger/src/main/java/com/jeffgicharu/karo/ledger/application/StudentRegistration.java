@@ -18,10 +18,10 @@ public class StudentRegistration {
     }
 
     @Transactional
-    public Student register(UUID schoolId, String admissionNumber, String fullName, String className) {
+    public Student register(UUID schoolId, String admissionNumber, String fullName, UUID classId) {
         UUID studentId = UUID.randomUUID();
-        students.insert(studentId, schoolId, admissionNumber.trim(), fullName.trim(), className);
+        students.insert(studentId, schoolId, admissionNumber.trim(), fullName.trim(), classId);
         UUID receivable = accounts.openStudentAccount(schoolId, studentId, fullName.trim());
-        return new Student(studentId, schoolId, admissionNumber.trim(), fullName.trim(), className, receivable);
+        return new Student(studentId, schoolId, admissionNumber.trim(), fullName.trim(), classId, receivable);
     }
 }

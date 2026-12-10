@@ -19,7 +19,13 @@ public class SchoolOnboarding {
 
     @Transactional
     public UUID createSchool(String name, String slug) {
-        UUID schoolId = schools.create(name, slug);
+        return createSchool(UUID.randomUUID(), name, slug);
+    }
+
+    /** Creates a school with a known ID, as the demo does so the gateway's demo accounts can refer to it. */
+    @Transactional
+    public UUID createSchool(UUID schoolId, String name, String slug) {
+        schools.create(schoolId, name, slug);
         accounts.openSchoolAccounts(schoolId);
         return schoolId;
     }

@@ -18,14 +18,12 @@ class JdbcSchools implements Schools {
     }
 
     @Override
-    public UUID create(String name, String slug) {
-        UUID id = UUID.randomUUID();
+    public void create(UUID id, String name, String slug) {
         jdbc.sql("insert into school (id, name, slug) values (:id, :name, :slug)")
                 .param("id", id)
                 .param("name", name)
                 .param("slug", slug)
                 .update();
-        return id;
     }
 
     @Override
@@ -34,6 +32,13 @@ class JdbcSchools implements Schools {
                 .param("slug", slug)
                 .query(UUID.class)
                 .optional();
+    }
+
+    @Override
+    public void markDemo(UUID schoolId) {
+        jdbc.sql("update school set is_demo = true where id = :id")
+                .param("id", schoolId)
+                .update();
     }
 
     @Override

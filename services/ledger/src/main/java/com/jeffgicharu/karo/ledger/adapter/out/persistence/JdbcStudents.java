@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 class JdbcStudents implements Students {
 
     private static final String SELECT_STUDENT = """
-            select s.id, s.school_id, s.admission_number, s.full_name, s.class_name, a.id as receivable_account_id
+            select s.id, s.school_id, s.admission_number, s.full_name, s.class_id, a.id as receivable_account_id
             from student s
             join ledger_account a on a.student_id = s.id and a.school_id = s.school_id
             """;
@@ -25,16 +25,16 @@ class JdbcStudents implements Students {
     }
 
     @Override
-    public void insert(UUID studentId, UUID schoolId, String admissionNumber, String fullName, String className) {
+    public void insert(UUID studentId, UUID schoolId, String admissionNumber, String fullName, UUID classId) {
         jdbc.sql("""
-                        insert into student (id, school_id, admission_number, full_name, class_name)
-                        values (:id, :schoolId, :admissionNumber, :fullName, :className)
+                        insert into student (id, school_id, admission_number, full_name, class_id)
+                        values (:id, :schoolId, :admissionNumber, :fullName, :classId)
                         """)
                 .param("id", studentId)
                 .param("schoolId", schoolId)
                 .param("admissionNumber", admissionNumber)
                 .param("fullName", fullName)
-                .param("className", className)
+                .param("classId", classId)
                 .update();
     }
 
@@ -62,7 +62,7 @@ class JdbcStudents implements Students {
                 rs.getObject("school_id", UUID.class),
                 rs.getString("admission_number"),
                 rs.getString("full_name"),
-                rs.getString("class_name"),
+                rs.getObject("class_id", UUID.class),
                 rs.getObject("receivable_account_id", UUID.class));
     }
 }

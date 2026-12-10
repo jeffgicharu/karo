@@ -8,9 +8,12 @@ import java.util.UUID;
 /** Schools and the accounts they collect fees into. */
 public interface Schools {
 
-    UUID create(String name, String slug);
+    void create(UUID id, String name, String slug);
 
     Optional<UUID> findIdBySlug(String slug);
+
+    /** Flags a school as the public demo, whose data is rebuilt every night. */
+    void markDemo(UUID schoolId);
 
     UUID addCollectionAccount(UUID schoolId, CollectionChannel channel, String accountNumber, String label);
 

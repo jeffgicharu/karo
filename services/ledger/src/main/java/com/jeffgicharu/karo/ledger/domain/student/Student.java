@@ -9,4 +9,4 @@ import java.util.UUID;
  *     negative when the family has paid ahead
  */
 public record Student(
-        UUID id, UUID schoolId, String admissionNumber, String fullName, String className, UUID receivableAccountId) {}
+        UUID id, UUID schoolId, String admissionNumber, String fullName, UUID classId, UUID receivableAccountId) {}
