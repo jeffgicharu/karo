@@ -46,6 +46,8 @@ management:
     health:
       probes:
         enabled: true
+      # Component names and states only; actuator is reachable on the internal network, never publicly.
+      show-components: always
   info:
     build:
       enabled: true
