@@ -11,16 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
  * commits; if that transaction rolls back, so does the counter, so no number is skipped.
  */
 @Component
-class DocumentNumbers {
+public class DocumentNumbers {
 
     private final JdbcClient jdbc;
 
-    DocumentNumbers(JdbcClient jdbc) {
+    public DocumentNumbers(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    String next(UUID schoolId, String prefix) {
+    public String next(UUID schoolId, String prefix) {
         long value = jdbc.sql("""
                         insert into document_sequence (school_id, kind, next_value) values (:schoolId, :kind, 2)
                         on conflict (school_id, kind) do update set next_value = document_sequence.next_value + 1

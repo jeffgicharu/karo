@@ -122,7 +122,8 @@ class DemoSchoolSeeder implements ApplicationRunner {
                             student[1],
                             student[2],
                             student[3],
-                            List.of(new GuardianDetails(student[4], student[5], student[6])),
+                            List.of(new GuardianDetails(
+                                    student[4], student[5], student[6], KISWAHILI.contains(student[5]) ? "sw" : "en")),
                             student[7].isEmpty() ? List.of() : List.of(student[7].split(";"))));
         }
         for (SchoolClass schoolClass : setup.classes(school)) {
@@ -139,6 +140,9 @@ class DemoSchoolSeeder implements ApplicationRunner {
         }
         return term;
     }
+
+    /** Guardians who get their messages in Kiswahili, so the demo shows both languages. */
+    private static final java.util.Set<String> KISWAHILI = java.util.Set.of("0700000104", "0700000106");
 
     /** Admission number, name, class, stream, guardian, guardian phone, relationship, optional items. */
     private static final List<String[]> STUDENTS = List.of(

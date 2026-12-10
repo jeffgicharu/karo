@@ -80,9 +80,10 @@ class JdbcPayments implements Payments {
     public void recordAllocation(Allocation allocation) {
         jdbc.sql("""
                         insert into payment_allocation (id, school_id, payment_id, student_id, amount_minor, method,
-                                                        confidence, reason, decided_by, journal_entry_id)
+                                                        confidence, reason, decided_by, journal_entry_id,
+                                                        receipt_number)
                         values (:id, :schoolId, :paymentId, :studentId, :amount, :method,
-                                :confidence, :reason, :decidedBy, :journalEntryId)
+                                :confidence, :reason, :decidedBy, :journalEntryId, :receiptNumber)
                         """)
                 .param("id", allocation.id())
                 .param("schoolId", allocation.schoolId())
@@ -94,6 +95,7 @@ class JdbcPayments implements Payments {
                 .param("reason", allocation.reason())
                 .param("decidedBy", allocation.decidedBy())
                 .param("journalEntryId", allocation.journalEntryId())
+                .param("receiptNumber", allocation.receiptNumber())
                 .update();
         int updated = jdbc.sql("""
                         update payment

@@ -9,5 +9,11 @@ public final class Topics {
     /** Every payment notification accepted by intake, from any channel. Keyed by collection account. */
     public static final String PAYMENTS_RECEIVED = "payments.received.v1";
 
+    /**
+     * Changes to a student's fee account that the family should hear about: payments applied, applications
+     * reversed, and reminders requested. Keyed by student, so a family's messages stay in order.
+     */
+    public static final String STUDENT_ACCOUNTS = "student-accounts.v1";
+
     private Topics() {}
 }

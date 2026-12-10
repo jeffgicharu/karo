@@ -1,5 +1,6 @@
 package com.jeffgicharu.karo.ledger.application;
 
+import com.jeffgicharu.karo.ledger.billing.DocumentNumbers;
 import com.jeffgicharu.karo.ledger.domain.accounting.ChartOfAccounts;
 import com.jeffgicharu.karo.ledger.domain.accounting.EntryType;
 import com.jeffgicharu.karo.ledger.domain.accounting.JournalEntryDraft;
@@ -15,21 +16,34 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Applies received money to a student. Every allocation, automatic or manual, goes through here: it moves
- * the amount from unapplied receipts to the student's account and records who decided and why.
+ * the amount from unapplied receipts to the student's account, records who decided and why, gives it the
+ * school's next receipt number, and announces it so the family gets a receipt.
  */
 @Service
 public class PaymentAllocator {
+
+    static final String RECEIPT_PREFIX = "RCT";
 
     private final Payments payments;
     private final Students students;
     private final LedgerAccounts accounts;
     private final Journal journal;
+    private final DocumentNumbers numbers;
+    private final AccountEvents events;
 
-    public PaymentAllocator(Payments payments, Students students, LedgerAccounts accounts, Journal journal) {
+    public PaymentAllocator(
+            Payments payments,
+            Students students,
+            LedgerAccounts accounts,
+            Journal journal,
+            DocumentNumbers numbers,
+            AccountEvents events) {
         this.payments = payments;
         this.students = students;
         this.accounts = accounts;
         this.journal = journal;
+        this.numbers = numbers;
+        this.events = events;
     }
 
     /**
@@ -74,7 +88,9 @@ public class PaymentAllocator {
                 request.confidence(),
                 request.reason(),
                 request.decidedBy(),
-                entryId));
+                entryId,
+                numbers.next(request.schoolId(), RECEIPT_PREFIX)));
+        events.paymentAllocated(request.schoolId(), allocationId);
         return allocationId;
     }
 

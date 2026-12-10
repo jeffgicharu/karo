@@ -83,7 +83,7 @@ public class StudentDirectory {
     @Transactional(readOnly = true)
     public List<GuardianView> guardiansOf(UUID schoolId, UUID studentId) {
         return jdbc.sql("""
-                        select g.id, g.full_name, g.phone, g.relationship, sg.is_primary
+                        select g.id, g.full_name, g.phone, g.relationship, g.sms_language, sg.is_primary
                         from student_guardian sg join guardian g on g.id = sg.guardian_id
                         where sg.student_id = :studentId and g.school_id = :schoolId
                         order by sg.is_primary desc, g.full_name
@@ -95,6 +95,7 @@ public class StudentDirectory {
                         rs.getString("full_name"),
                         rs.getString("phone"),
                         rs.getString("relationship"),
+                        rs.getString("sms_language"),
                         rs.getBoolean("is_primary")))
                 .list();
     }
@@ -105,10 +106,13 @@ public class StudentDirectory {
                 .findBySchoolIdAndPhone(schoolId, phone.value())
                 .map(existing -> {
                     existing.rename(details.fullName(), details.relationship());
+                    if (details.smsLanguage() != null) {
+                        existing.writeTo(details.smsLanguage());
+                    }
                     return existing;
                 })
-                .orElseGet(() -> guardians.saveAndFlush(
-                        new Guardian(schoolId, details.fullName(), phone, details.relationship())));
+                .orElseGet(() -> guardians.saveAndFlush(new Guardian(
+                        schoolId, details.fullName(), phone, details.relationship(), details.smsLanguage())));
     }
 
     private void link(UUID studentId, UUID guardianId, boolean primary) {
@@ -169,7 +173,13 @@ public class StudentDirectory {
             List<GuardianDetails> guardians,
             List<String> optionalItemCodes) {}
 
-    public record GuardianDetails(String fullName, String phone, String relationship) {}
+    /** @param smsLanguage {@code en} or {@code sw}; null keeps the current language, English for a new guardian */
+    public record GuardianDetails(String fullName, String phone, String relationship, String smsLanguage) {
+        public GuardianDetails(String fullName, String phone, String relationship) {
+            this(fullName, phone, relationship, null);
+        }
+    }
 
-    public record GuardianView(UUID id, String fullName, String phone, String relationship, boolean primary) {}
+    public record GuardianView(
+            UUID id, String fullName, String phone, String relationship, String smsLanguage, boolean primary) {}
 }

@@ -1,5 +1,6 @@
 package com.jeffgicharu.karo.ledger.review;
 
+import com.jeffgicharu.karo.ledger.application.AccountEvents;
 import com.jeffgicharu.karo.ledger.application.AllocationRejectedException;
 import com.jeffgicharu.karo.ledger.application.Journal;
 import com.jeffgicharu.karo.ledger.application.LedgerAccounts;
@@ -37,6 +38,7 @@ public class ReviewQueue {
     private final LedgerAccounts accounts;
     private final Journal journal;
     private final JsonMapper json;
+    private final AccountEvents events;
 
     public ReviewQueue(
             JdbcClient jdbc,
@@ -45,7 +47,8 @@ public class ReviewQueue {
             Students students,
             LedgerAccounts accounts,
             Journal journal,
-            JsonMapper json) {
+            JsonMapper json,
+            AccountEvents events) {
         this.jdbc = jdbc;
         this.suggestions = suggestions;
         this.allocator = allocator;
@@ -53,6 +56,7 @@ public class ReviewQueue {
         this.accounts = accounts;
         this.journal = journal;
         this.json = json;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -251,6 +255,7 @@ public class ReviewQueue {
                 reason,
                 decidedBy,
                 Map.of("allocationId", allocationId, "reverses", original));
+        events.allocationReversed(schoolId, allocationId);
     }
 
     private void decide(

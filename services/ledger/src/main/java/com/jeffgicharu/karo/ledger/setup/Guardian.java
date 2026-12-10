@@ -29,15 +29,35 @@ public class Guardian {
 
     private String relationship;
 
+    /** {@code en} or {@code sw}: the language text messages to this guardian are written in. */
+    @Column(name = "sms_language", nullable = false)
+    private String smsLanguage;
+
     protected Guardian() {}
 
-    public Guardian(UUID schoolId, String fullName, PhoneNumber phone, String relationship) {
+    public Guardian(UUID schoolId, String fullName, PhoneNumber phone, String relationship, String smsLanguage) {
         this.id = UUID.randomUUID();
         this.schoolId = Objects.requireNonNull(schoolId);
         this.fullName = fullName.trim();
         this.phone = phone.value();
         this.phoneHash = phone.sha256();
         this.relationship = relationship == null || relationship.isBlank() ? null : relationship.trim();
+        this.smsLanguage = smsLanguage == null ? DEFAULT_LANGUAGE : checkedLanguage(smsLanguage);
+    }
+
+    public static final String DEFAULT_LANGUAGE = "en";
+
+    /** Changes the language messages are sent in. */
+    public void writeTo(String smsLanguage) {
+        this.smsLanguage = checkedLanguage(smsLanguage);
+    }
+
+    private static String checkedLanguage(String language) {
+        String value = language.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!value.equals("en") && !value.equals("sw")) {
+            throw new SetupRuleException("Message language must be en (English) or sw (Kiswahili)");
+        }
+        return value;
     }
 
     public void rename(String fullName, String relationship) {
@@ -65,5 +85,9 @@ public class Guardian {
 
     public String relationship() {
         return relationship;
+    }
+
+    public String smsLanguage() {
+        return smsLanguage;
     }
 }

@@ -41,5 +41,6 @@ public interface Payments {
             BigDecimal confidence,
             String reason,
             String decidedBy,
-            UUID journalEntryId) {}
+            UUID journalEntryId,
+            String receiptNumber) {}
 }

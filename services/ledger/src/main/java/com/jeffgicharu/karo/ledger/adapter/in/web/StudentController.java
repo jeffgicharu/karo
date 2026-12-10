@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
@@ -117,7 +118,7 @@ class StudentController {
                                 ? List.of()
                                 : student.guardians().stream()
                                         .map(g -> new StudentDirectory.GuardianDetails(
-                                                g.fullName(), g.phone(), g.relationship()))
+                                                g.fullName(), g.phone(), g.relationship(), g.smsLanguage()))
                                         .toList(),
                         student.optionalItems()));
         StudentProfile created = directory
@@ -225,7 +226,10 @@ class StudentController {
     record NewGuardian(
             @NotBlank @Size(max = 120) String fullName,
             @NotBlank String phone,
-            @Size(max = 40) String relationship) {}
+            @Size(max = 40) String relationship,
+
+            @Pattern(regexp = "en|sw", message = "must be en (English) or sw (Kiswahili)")
+            String smsLanguage) {}
 
     record NewStudent(
             @NotBlank @Size(max = 40) String admissionNumber,
