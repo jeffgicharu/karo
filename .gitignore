@@ -1,0 +1,41 @@
+# Build output
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+# IDE output at the root only: "out" is also a hexagonal-architecture package name.
+/out/
+bin/
+target/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Node / web
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Load-test output
+load-tests/results/
+*.jtl
+
+# OS
+.DS_Store
+Thumbs.db
