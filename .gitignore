@@ -39,3 +39,6 @@ load-tests/results/
 # OS
 .DS_Store
 Thumbs.db
+
+# Astro generated types
+.astro/

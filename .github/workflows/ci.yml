@@ -19,9 +19,12 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  IS_RELEASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
 jobs:
   build:
-    name: Build and test
+    name: Build and test services
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -49,3 +52,141 @@ jobs:
           name: test-reports
           path: "**/build/reports/tests/"
           retention-days: 7
+
+      - name: Keep the service jars for the release
+        if: env.IS_RELEASE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: service-jars
+          path: services/*/build/libs/*.jar
+          retention-days: 1
+
+  web:
+    name: Build the website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Keep the built site for the release
+        if: env.IS_RELEASE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist/
+          retention-days: 1
+
+  release:
+    name: Build and push images
+    needs: [build, web]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      deploy: ${{ steps.deploy-config.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: service-jars
+          path: services
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push images tagged with the commit
+        run: infra/deploy/build-images.sh "$GITHUB_SHA" --push
+
+      - name: Check whether deployment is configured
+        id: deploy-config
+        env:
+          SSH_KEY: ${{ secrets.KARO_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.KARO_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.KARO_DEPLOY_HOST }}
+        run: |
+          if [[ -n $SSH_KEY && -n $KNOWN_HOSTS && -n $HOST ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Deployment is not configured yet; images were pushed but not deployed."
+          fi
+
+  deploy:
+    name: Deploy to production
+    needs: release
+    if: needs.release.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Deploy the release
+        env:
+          SSH_KEY: ${{ secrets.KARO_DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.KARO_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.KARO_DEPLOY_HOST }}
+          PORT: ${{ vars.KARO_DEPLOY_PORT || '22' }}
+          GHCR_USER: ${{ github.repository_owner }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KARO_DARAJA_CALLBACK_TOKEN: ${{ secrets.KARO_DARAJA_CALLBACK_TOKEN }}
+          KARO_DEMO_MPESA_SHORT_CODE: ${{ vars.KARO_DEMO_MPESA_SHORT_CODE }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          # Secrets travel on stdin, never as arguments. Empty values are left out.
+          {
+            for name in GHCR_USER GHCR_TOKEN KARO_DARAJA_CALLBACK_TOKEN KARO_DEMO_MPESA_SHORT_CODE; do
+              value=${!name}
+              [[ -n $value ]] && printf '%s=%s\n' "$name" "$value"
+            done
+          } | ssh -i ~/.ssh/deploy_key -p "$PORT" \
+                -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+                "karo@$HOST" "deploy $GITHUB_SHA"
+
+      - name: Smoke test the live site
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(curl -fsS --max-time 10 https://karo.jeffgicharu.com/api/status | jq -r .status || true)
+            if [[ $status == operational ]]; then
+              curl -fsS --max-time 10 -o /dev/null https://karo.jeffgicharu.com/
+              curl -fsS --max-time 10 -o /dev/null https://karo.jeffgicharu.com/status/
+              echo "Live and operational."
+              exit 0
+            fi
+            echo "Attempt $attempt: status is '${status:-unreachable}'"
+            sleep 10
+          done
+          exit 1
