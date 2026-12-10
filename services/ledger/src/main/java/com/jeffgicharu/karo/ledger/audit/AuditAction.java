@@ -14,7 +14,8 @@ public enum AuditAction {
     STUDENT_UPDATED("Student updated"),
     STUDENTS_IMPORTED("Students imported"),
     TERM_CREATED("Term created"),
-    FEE_STRUCTURE_SET("Fees set");
+    FEE_STRUCTURE_SET("Fees set"),
+    DATA_EXPORTED("Data exported");
 
     private final String label;
 

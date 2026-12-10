@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.commons.csv)
     implementation(libs.anthropic)
     implementation(libs.pdfbox)
+    implementation(libs.fastexcel)
     implementation(libs.boot.starter.graphql)
     runtimeOnly(libs.postgresql)
 
