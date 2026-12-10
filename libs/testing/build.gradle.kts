@@ -8,5 +8,6 @@ dependencies {
     api(libs.testcontainers.postgresql)
     api(libs.testcontainers.kafka)
     api(libs.boot.starter.test)
+    api(libs.awaitility)
     implementation(libs.boot.starter.kafka)
 }
