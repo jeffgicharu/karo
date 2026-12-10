@@ -24,6 +24,10 @@ spring:
     redis:
       host: ${KARO_REDIS_HOST:localhost}
       port: ${KARO_REDIS_PORT:6379}
+  servlet:
+    multipart:
+      # The gateway streams uploads to the services untouched; parsing them here would consume the body.
+      enabled: false
   http:
     clients:
       # Apache HttpClient pools connections to the services and streams bodies of any length.
