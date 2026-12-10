@@ -50,7 +50,11 @@ final class SigningKeys {
                     .keyIDFromThumbprint()
                     .build();
         } catch (JOSEException | java.security.GeneralSecurityException | IllegalArgumentException e) {
-            throw new IllegalStateException("The configured signing key is not a Base64 PKCS#8 RSA key", e);
+            throw new IllegalStateException(
+                    "The configured signing key is not a Base64 PKCS#8 RSA key. Generate one with: openssl genpkey"
+                            + " -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | openssl pkcs8 -topk8 -nocrypt -outform DER"
+                            + " | base64 -w0",
+                    e);
         }
     }
 }
