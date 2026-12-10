@@ -1,0 +1,54 @@
+[versions]
+java = "21"
+spring-boot = "4.2.0"
+spring-cloud = "2026.0.0"
+springdoc = "3.2.1"
+spotless = "8.12.0"
+palantir-java-format = "2.103.0"
+
+[libraries]
+# Platforms
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependencies", version.ref = "spring-cloud" }
+
+# Gradle plugins used by build-logic
+spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
+spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+
+# Spring Boot starters (versions come from the Spring Boot platform)
+boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+boot-starter-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
+boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
+boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
+boot-starter-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
+boot-starter-oauth2-authorization-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-authorization-server" }
+boot-starter-graphql = { module = "org.springframework.boot:spring-boot-starter-graphql" }
+boot-starter-webservices = { module = "org.springframework.boot:spring-boot-starter-webservices" }
+boot-configuration-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }
+spring-cloud-gateway-webmvc = { module = "org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc" }
+
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+postgresql = { module = "org.postgresql:postgresql" }
+micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
+springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+
+# Testing
+boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
+boot-starter-kafka-test = { module = "org.springframework.boot:spring-boot-starter-kafka-test" }
+boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
+boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
+testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka" }
+mockito-core = { module = "org.mockito:mockito-core" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
