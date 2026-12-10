@@ -74,6 +74,28 @@ class MatchingEngineTest {
     }
 
     @Test
+    void findsAnAdmissionNumberWrittenInFullInABankNarrative() {
+        var top = engine.suggest(clues(null, "CHQ DEP FEES MA-2023-0157", "MARY KIPROTICH", null, 500_000), SCHOOL)
+                .getFirst();
+
+        assertThat(top.shares()).extracting(Suggestion.Share::fullName).containsExactly("Brian Kiprotich");
+        assertThat(top.evidence())
+                .containsExactly(Evidence.ADMISSION_NUMBER_IN_TEXT.description(), Evidence.GUARDIAN_NAME.description());
+        assertThat(top.confidence())
+                .as("number in the narrative plus the depositor's name")
+                .isGreaterThan(0.9);
+    }
+
+    @Test
+    void doesNotReadALongerNumberAsAnAdmissionNumber() {
+        var suggestions = engine.suggest(clues(null, "CHQ DEP MA-2023-01579", null, null, 500_000), SCHOOL);
+
+        assertThat(suggestions)
+                .flatExtracting(Suggestion::evidence)
+                .doesNotContain(Evidence.ADMISSION_NUMBER_IN_TEXT.description());
+    }
+
+    @Test
     void proposesSplittingAPaymentThatClearsSiblingsBalancesExactly() {
         var top = engine.suggest(clues("mwangi kids", null, null, "254700000103", 5_800_000), SCHOOL)
                 .getFirst();

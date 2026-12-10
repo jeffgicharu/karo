@@ -57,7 +57,7 @@ public final class MatchingEngine {
         String key = student.admissionKey();
         if (!clues.referenceKey().isEmpty() && clues.referenceKey().equals(key)) {
             evidence.add(Evidence.ADMISSION_NUMBER_EXACT);
-        } else if (clues.tokens().contains(key)) {
+        } else if (clues.tokens().contains(key) || clues.mentions(key)) {
             evidence.add(Evidence.ADMISSION_NUMBER_IN_TEXT);
         } else if (endingMatches(clues, student, all)) {
             evidence.add(Evidence.ADMISSION_NUMBER_ENDING);

@@ -18,6 +18,8 @@ import java.util.regex.Pattern;
  *     number ("0047" in "MA-2024-0047")
  * @param phoneHash SHA-256 of the payer's number in 2547XXXXXXXX form, when known
  * @param maskedPhone the payer's number with hidden digits as {@code *}, when that is all Safaricom revealed
+ * @param compactText the reference and narrative with everything but letters and digits removed, so that an
+ *     admission number written with dashes or spaces ("MA-2024-0047", "MA 2024 0047") can still be found
  */
 public record PaymentClues(
         String referenceKey,
@@ -26,7 +28,32 @@ public record PaymentClues(
         Set<String> payerNameTokens,
         String phoneHash,
         String maskedPhone,
-        long amountMinor) {
+        long amountMinor,
+        String compactText) {
+
+    /**
+     * Whether an admission number, normalised as {@link AccountReferences#normalise} does, is written in the
+     * reference or narrative, however it was punctuated. It must stand on its own: MA-2024-0047 is not in
+     * "MA-2024-00471", and a number of fewer than six characters is only trusted as a word of its own.
+     */
+    public boolean mentions(String admissionKey) {
+        if (admissionKey.length() < 6) {
+            return false;
+        }
+        for (int at = compactText.indexOf(admissionKey); at >= 0; at = compactText.indexOf(admissionKey, at + 1)) {
+            int end = at + admissionKey.length();
+            boolean digitBefore = at > 0
+                    && Character.isDigit(compactText.charAt(at - 1))
+                    && Character.isDigit(admissionKey.charAt(0));
+            boolean digitAfter = end < compactText.length()
+                    && Character.isDigit(compactText.charAt(end))
+                    && Character.isDigit(admissionKey.charAt(admissionKey.length() - 1));
+            if (!digitBefore && !digitAfter) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static final Pattern WORD = Pattern.compile("[A-Za-z0-9]{3,}");
     private static final Pattern DIGITS = Pattern.compile("\\d{3,}");
@@ -90,7 +117,8 @@ public record PaymentClues(
                 Set.copyOf(nameTokens),
                 payerPhoneHash,
                 masked,
-                amountMinor);
+                amountMinor,
+                AccountReferences.normalise(text));
     }
 
     private static List<String> words(String text) {
