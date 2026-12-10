@@ -97,8 +97,12 @@ the payment shows as `UNMATCHED` in the bursar's review queue.
 
 ### Step 6: the parent is told
 
-This is the notify service's job: it will consume a "payment allocated" event and send an SMS receipt
-through Africa's Talking.
+When money is applied to a student, `PaymentAllocator` gives it the school's next receipt number and, in the
+same transaction, writes a `PaymentAllocated` event to the outbox
+(`adapter/out/messaging/OutboxAccountEvents.java`). The event carries everything a text message needs,
+including the guardians' names, phones and languages.
+
+The notify service turns it into one text message per guardian. Section 10 follows that part.
 
 ---
 
@@ -341,7 +345,60 @@ The reports are in `docs/evaluation/`. The reasoning is in ADR 17.
 
 ---
 
-## 10. When something fails: dead letters
+## 10. Telling families: receipts, corrections and reminders
+
+### Three kinds of message
+
+| Event (from the ledger) | Message | When it may go out (Nairobi time) |
+|---|---|---|
+| `PaymentAllocated` | A receipt: amount, student, M-Pesa code, new balance, receipt number | 06:00 to 21:00, every day |
+| `AllocationReversed` | A correction, when money went to the wrong child | 06:00 to 21:00, every day |
+| `FeeReminderRequested` | A reminder of the balance, with the paybill and account to use | 08:00 to 19:00, Monday to Saturday |
+
+A typical receipt reads: "Mwangaza Academy: KES 15,000 received for Faith Wanjiru Mwangi (MA-2024-0031),
+M-Pesa QK7ABC1234. Balance KES 14,000. Receipt RCT-000123." The Kiswahili version starts "Tumepokea KES
+15,000 kwa...".
+
+### How notify handles an event
+
+All in `services/notify/src/main/java/com/jeffgicharu/karo/notify/messages/`:
+
+1. `AccountEventsListener` reads the event from `student-accounts.v1`.
+2. `MessageComposer` writes one message per guardian, in that guardian's language, from
+   `src/main/resources/sms/en.properties` or `sw.properties`.
+3. `QuietHours` works out the earliest moment the message may be sent.
+4. `OutgoingMessages` stores it in the `sms_message` table, in the same transaction that marks the event as
+   handled. Each message has a key (purpose, receipt or reminder, phone), so a repeated event adds nothing.
+5. `SmsDispatcher` checks every two seconds for messages that are due and sends up to eight at once.
+
+### When sending fails
+
+- The provider refuses the message (an invalid number): marked `FAILED`, never retried.
+- The provider is down, or the API key is wrong: tried again after 1, 5 and 15 minutes, then hourly, up to six
+  attempts, never inside quiet hours.
+- A reminder still unsent after 48 hours: marked `EXPIRED`, because the balance has probably changed.
+
+The provider is Africa's Talking (`sms/AfricasTalkingSmsSender.java`). Without an API key, notify only logs
+that a message would have gone out, with the phone number masked.
+
+### Reminders
+
+A bursar asks for them (`POST /api/ledger/reminders` with a minimum balance). The ledger picks every active
+student who owes at least that much and has a guardian on record, and publishes one event per student. A
+school can do this once a day (`billing/FeeReminders.java`).
+
+### PDF receipts
+
+Every receipt can be downloaded as a PDF: `GET /api/ledger/receipts/{id}` for staff, and
+`GET /api/ledger/parent/receipts/{id}` for parents, who see only their own children's. The PDF shows the
+amount in figures and words and the balance straight after the payment. A reversed receipt is stamped
+"REVERSED" (`receipts/ReceiptPdf.java`).
+
+The reasoning is in ADR 18.
+
+---
+
+## 11. When something fails: dead letters
 
 If the ledger cannot process an event, it retries 5 times with growing pauses. Then the event is parked in
 `payments.received.v1.dlt` with the error in its headers, and the ledger moves on to the next one. Nothing
@@ -353,7 +410,7 @@ succeeded. The runbook is `docs/runbooks/dead-letters.md`.
 
 ---
 
-## 11. Why each big decision was made
+## 12. Why each big decision was made
 
 The full reasoning is in `docs/adr/`. The short versions:
 
@@ -370,10 +427,11 @@ The full reasoning is in `docs/adr/`. The short versions:
 | JPA for set-up, SQL for the books (ADR 15) | Forms and filters suit JPA; balances need exact SQL | One style everywhere |
 | SOAP feed polled with a cursor (ADR 16) | What Kenyan banks actually offer; crash-safe | REST, or push |
 | AI suggests, people decide (ADR 17) | A confident wrong match moves a family's money; review is cheap | Let the model apply sure matches |
+| Events carry the message's details (ADR 18) | Notify keeps working when the ledger is slow; replays show the balance at the time | Notify asks the ledger |
 
 ---
 
-## 12. Questions you will be asked
+## 13. Questions you will be asked
 
 **"What happens if Kafka goes down during the term-start rush?"**
 Intake keeps accepting payments: they are committed to PostgreSQL with their outbox rows. The relay retries
@@ -428,6 +486,17 @@ bursar, as they would without the feature.
 Only what the matching needs: the reference text, amount, payer name, and the candidates' names, classes
 and balances. No phone numbers ever leave Karo; only a yes or no for "is the payer a guardian of this
 student". All the data in the demo is invented.
+
+**"What if the SMS provider is down during the term-start rush?"**
+Messages wait in the `sms_message` table and are retried with growing pauses. Payments carry on being
+recorded and applied, because sending is a separate step in a separate service. When the provider is back,
+the backlog goes out, oldest first. Notify's health shows how many messages are waiting and how long the
+oldest has waited.
+
+**"Can a parent get the same receipt twice?"**
+Rarely, by design. If notify stops after the provider accepted a message but before Karo recorded it, the
+message is sent again. The alternative risks never sending it. A repeated Kafka event cannot cause a
+duplicate, because every message has a unique key.
 
 **"Why is M-Pesa validation set to always accept?"**
 Rejecting sends the parent's money back over a typo. Karo's job is to deal with messy references, so it

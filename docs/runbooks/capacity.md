@@ -10,25 +10,32 @@ in usage show up release by release.
 
 ## Measured on the server
 
-10 December 2026, after the release that added sign-in. All containers idle and healthy:
+10 December 2026, after the release that added AI matching, with all eight containers healthy:
 
 | Container | Used | Limit | Heap (`-Xmx`) |
 |---|---|---|---|
-| kafka | 395 MB | 640 MB | 384 MB |
-| gateway | 273 MB | 448 MB | 224 MB |
-| ledger | 244 MB | 512 MB | 256 MB |
-| intake | 235 MB | 448 MB | 224 MB |
-| notify | 154 MB | 320 MB | 160 MB |
-| web | 7 MB | 48 MB | n/a |
-| redis | 6 MB | 64 MB | n/a |
-| bank (simulator) | not yet measured | 288 MB | 128 MB |
-| **Total** | **1.31 GB** without the simulator | **2.77 GB** | |
+| kafka | 455 MB | 768 MB | 384 MB |
+| ledger | 365 MB | 640 MB | 256 MB |
+| gateway | 280 MB | 448 MB | 224 MB |
+| intake | 261 MB | 448 MB | 224 MB |
+| notify | 162 MB | 384 MB | 160 MB |
+| bank (simulator) | 155 MB | 288 MB | 128 MB |
+| redis | 8 MB | 64 MB | n/a |
+| web | 6 MB | 48 MB | n/a |
+| **Total** | **1.69 GB** | **3.02 GB** | |
+
+The whole server was at 2.4 GB of 11 GB.
+
+Limits were raised the same day: the ledger and Kafka were at 71% of their old limits (512 and 640 MB). The
+ledger's heap, metaspace and code cache alone can reach about 500 MB, and the simulator and load test still
+to come will add pressure. Notify went from 320 to 384 MB when it gained a database and a Kafka consumer.
+Kafka's retention (7 days, 64 MB segments) is held on disk and in page cache, which the kernel can reclaim,
+so it does not count against the limit the way the heap does.
 
 With AI matching switched on, the Anthropic SDK adds about 13 MB of metaspace to the ledger: 133 MB to
 147 MB in a test JVM with the full ledger context after one real call, against the ledger's 176 MB cap. The
 test JVM also carries test libraries, so production has a little more room.
 
-The whole server was using 2.0 GB of 11 GB, with a load average of about 0.8.
 
 ## How the JVMs are sized
 
