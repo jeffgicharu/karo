@@ -1,0 +1,154 @@
+# Production stack for karo.jeffgicharu.com. Started by deploy.sh with:
+#   docker compose -p karo --env-file /srv/karo/.env --env-file /srv/karo/secrets.env up -d --wait
+#
+# Rules:
+#   - Only 127.0.0.1 ports are published. Docker bypasses the host firewall for published ports.
+#   - Every container has a memory limit. The whole stack must stay under 4 GB; see
+#     docs/runbooks/capacity.md for measured usage.
+#   - Each service receives only its own database password.
+#   - PostgreSQL runs on the host and is reached at the network gateway, 172.30.91.1.
+name: karo
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  networks: [karo]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp:size=64m"]
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+    interval: 10s
+    timeout: 3s
+    start_period: 90s
+    retries: 6
+
+x-database: &database
+  KARO_DB_HOST: ${KARO_DB_HOST:?}
+  KARO_DB_PORT: ${KARO_DB_PORT:?}
+  KARO_DB_NAME: ${KARO_DB_NAME:?}
+  KARO_KAFKA_BOOTSTRAP: kafka:9092
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    restart: unless-stopped
+    networks: [karo]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 67108864
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+      KAFKA_JVM_PERFORMANCE_OPTS: "-XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=48m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    mem_limit: 640m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 6
+
+  gateway:
+    <<: *service
+    image: ghcr.io/jeffgicharu/karo-gateway:${KARO_VERSION:?release tag}
+    environment:
+      KARO_INTAKE_URL: http://intake:8080
+      KARO_LEDGER_URL: http://ledger:8080
+      KARO_NOTIFY_URL: http://notify:8080
+      JAVA_OPTS: "-Xms96m -Xmx192m -XX:MaxMetaspaceSize=128m"
+    ports:
+      - "127.0.0.1:9100:8080"
+    mem_limit: 384m
+    depends_on:
+      intake:
+        condition: service_started
+
+  intake:
+    <<: *service
+    image: ghcr.io/jeffgicharu/karo-intake:${KARO_VERSION:?release tag}
+    environment:
+      <<: *database
+      KARO_INTAKE_DB_PASSWORD: ${KARO_INTAKE_DB_PASSWORD:?}
+      KARO_DARAJA_CALLBACK_TOKEN: ${KARO_DARAJA_CALLBACK_TOKEN:?}
+      JAVA_OPTS: "-Xms128m -Xmx224m -XX:MaxMetaspaceSize=144m"
+    mem_limit: 448m
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  ledger:
+    <<: *service
+    image: ghcr.io/jeffgicharu/karo-ledger:${KARO_VERSION:?release tag}
+    environment:
+      <<: *database
+      KARO_LEDGER_DB_PASSWORD: ${KARO_LEDGER_DB_PASSWORD:?}
+      SPRING_PROFILES_ACTIVE: demo
+      KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600980}
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=144m"
+    mem_limit: 512m
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  notify:
+    <<: *service
+    image: ghcr.io/jeffgicharu/karo-notify:${KARO_VERSION:?release tag}
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx160m -XX:MaxMetaspaceSize=112m"
+    mem_limit: 320m
+
+  web:
+    image: ghcr.io/jeffgicharu/karo-web:${KARO_VERSION:?release tag}
+    restart: unless-stopped
+    networks: [karo]
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:9101:8080"
+    mem_limit: 48m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+networks:
+  karo:
+    name: karo
+    ipam:
+      config:
+        - subnet: 172.30.91.0/24
+          gateway: 172.30.91.1
+
+volumes:
+  kafka-data:

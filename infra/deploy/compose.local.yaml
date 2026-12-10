@@ -1,0 +1,40 @@
+# Runs the production stack on a laptop, with its own PostgreSQL instead of the host's. Used to try a
+# release end to end and to measure memory before it reaches the server:
+#
+#   ./gradlew bootJar && infra/deploy/build-images.sh local
+#   KARO_VERSION=local docker compose -f infra/deploy/compose.yaml -f infra/deploy/compose.local.yaml \
+#     --env-file infra/deploy/local.env up -d --wait
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: karo
+      POSTGRES_USER: karo_admin
+      POSTGRES_PASSWORD: karo_admin
+    volumes:
+      - ../compose/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks: [karo]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U karo_admin -d karo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  intake:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ledger:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  karo:
+    name: karo-local
+    ipam:
+      config:
+        - subnet: 172.30.191.0/24
+          gateway: 172.30.191.1

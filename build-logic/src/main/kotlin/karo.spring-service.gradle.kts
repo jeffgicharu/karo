@@ -26,3 +26,8 @@ tasks.named<Jar>("jar") {
     // Only the Boot fat jar is shipped.
     enabled = false
 }
+
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    // A fixed name, so the image build can find it without knowing the version.
+    archiveFileName = "${project.name}.jar"
+}
