@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { balanceWords } from "../api/format";
+import { balanceWords, phone, telHref } from "../api/format";
 import { graphql } from "../api/graphql";
 import type { Guardian, Receipt, StatementLine, StudentRow } from "../api/types";
 import { Balance } from "../components/Money";
@@ -13,7 +13,7 @@ const STUDENT = `query($id: ID!) {
   student(id: $id) {
     student { id admissionNumber fullName className active balanceMinor }
     guardians { id fullName phone relationship smsLanguage primary }
-    statement { effectiveAt recordedAt type description chargedMinor paidMinor balanceAfterMinor }
+    statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor }
     receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
   }
 }`;
@@ -41,6 +41,12 @@ export function StudentPage() {
             title={detail.student.fullName}
             eyebrow={detail.student.admissionNumber + (detail.student.className ? " · " + detail.student.className : "")}
             description={balanceWords(detail.student.balanceMinor) + (detail.student.active ? "" : ". Has left the school.")}
+            actions={
+              <a className="button button--secondary" href={"/api/ledger/students/" + detail.student.id + "/statement.pdf"} target="_blank" rel="noopener">
+                <FileText size={18} aria-hidden="true" />
+                Download statement (PDF)<span className="visually-hidden">, opens in a new tab</span>
+              </a>
+            }
           />
           <div className="grid grid--two">
             <section className="total" aria-labelledby="balance-heading">
@@ -63,7 +69,14 @@ export function StudentPage() {
                       {g.relationship ? ", " + g.relationship : ""}
                       {g.primary ? " (main contact)" : ""}
                       <br />
-                      <span className="figures">{g.phone}</span>, texts in {g.smsLanguage === "sw" ? "Kiswahili" : "English"}
+                      {telHref(g.phone) ? (
+                        <a className="figures" href={telHref(g.phone)}>
+                          {phone(g.phone)}
+                        </a>
+                      ) : (
+                        <span className="figures">{g.phone}</span>
+                      )}
+                      , texts in {g.smsLanguage === "sw" ? "Kiswahili" : "English"}
                     </li>
                   ))}
                 </ul>

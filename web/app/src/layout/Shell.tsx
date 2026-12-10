@@ -34,8 +34,9 @@ export function Shell({
   const navigate = useNavigate();
   const signOut = useSignOut();
   useEffect(() => setMenuOpen(false), [location.pathname]);
+  const simple = nav.length === 0;
   return (
-    <div className="shell">
+    <div className={simple ? "shell shell--simple" : "shell"}>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
@@ -44,16 +45,18 @@ export function Shell({
           Karo
           {subtitle && <span className="brand__school">{subtitle}</span>}
         </Link>
-        <button
-          type="button"
-          className="icon-button menu-button"
-          aria-expanded={menuOpen}
-          aria-controls="primary-nav"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-          Menu
-        </button>
+        {!simple && (
+          <button
+            type="button"
+            className="icon-button menu-button"
+            aria-expanded={menuOpen}
+            aria-controls="primary-nav"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            Menu
+          </button>
+        )}
         <div className="topbar__end account account--wide">
           <span className="topbar__who">{who}</span>
           <ThemeToggle />
@@ -68,6 +71,7 @@ export function Shell({
         </div>
       </header>
       <div className="body">
+        {!simple && (
         <nav id="primary-nav" className="sidenav" aria-label={navLabel} data-open={menuOpen}>
           <ul>
             {nav.map((item) => (
@@ -99,6 +103,7 @@ export function Shell({
             </button>
           </div>
         </nav>
+        )}
         <main id="main" className="page" tabIndex={-1}>
           <div className="page__inner">
             <Outlet />

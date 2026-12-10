@@ -6,13 +6,23 @@ import { Balance, Money } from "./Money";
 import { Empty } from "./States";
 import { ReversedTag } from "./Tags";
 
-const LINE_TYPE: Record<string, string> = {
-  INVOICE: "Fees",
-  CHARGE: "Charge",
-  ALLOCATION: "Payment",
-  CREDIT: "Bursary or discount",
-  REVERSAL: "Correction",
-};
+/** Document and payment codes, such as INV-000003, kept on one line. */
+function Words({ text }: { text: string }) {
+  const parts = text.split(/(\b[A-Z]{2,4}-\d{3,}\b)/);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="figures">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
 
 /** A student's account, line by line, the way a statement on paper reads. */
 export function StatementTable({ lines, caption }: { lines: StatementLine[]; caption: string }) {
@@ -24,7 +34,7 @@ export function StatementTable({ lines, caption }: { lines: StatementLine[]; cap
       rows={lines}
       columns={[
         { key: "date", header: "Date", cell: (l) => date(l.effectiveAt) },
-        { key: "what", header: "What", rowHeader: true, cell: (l) => (LINE_TYPE[l.type] ?? l.type) + ": " + l.description },
+        { key: "what", header: "Details", rowHeader: true, cell: (l) => <Words text={l.details} /> },
         { key: "charged", header: "Charged", numeric: true, cell: (l) => (l.chargedMinor ? <Money minor={l.chargedMinor} /> : "") },
         { key: "paid", header: "Paid", numeric: true, cell: (l) => (l.paidMinor ? <Money minor={l.paidMinor} /> : "") },
         { key: "balance", header: "Balance", numeric: true, cell: (l) => <Balance minor={l.balanceAfterMinor} /> },

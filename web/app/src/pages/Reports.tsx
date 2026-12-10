@@ -175,7 +175,9 @@ function ReportBody({
         </p>
         <ColumnChart
           values={days.map((d) => d.receivedMinor)}
-          labels={days.map((d, i) => ((days.length - 1 - i) % 7 === 0 ? date(d.date).replace(/ \d{4}$/, "") : ""))}
+          ticks={[0, 7, 14, 21, days.length - 1]
+            .filter((i) => i < days.length)
+            .map((i) => date(days[i]!.date).replace(/ \d{4}$/, ""))}
           summary={"Money received each day for the last 30 days, " + kes(received) + " in total. The figures are in the table that follows."}
         />
         <details className="data-table">

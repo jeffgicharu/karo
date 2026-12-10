@@ -133,6 +133,7 @@ export interface StatementLine {
   recordedAt: string;
   type: string;
   description: string;
+  details: string;
   chargedMinor: number;
   paidMinor: number;
   balanceAfterMinor: number;

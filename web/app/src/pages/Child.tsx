@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { balanceWords } from "../api/format";
 import { graphql } from "../api/graphql";
@@ -13,7 +13,7 @@ import { HowToPay } from "./Family";
 const CHILD = `query($id: ID!) {
   myChild(id: $id) {
     child { studentId schoolName admissionNumber fullName className balanceMinor paybill }
-    statement { effectiveAt recordedAt type description chargedMinor paidMinor balanceAfterMinor }
+    statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor }
     receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
   }
 }`;
@@ -40,6 +40,17 @@ export function Child() {
             title={detail.child.fullName}
             eyebrow={detail.child.schoolName + (detail.child.className ? " · " + detail.child.className : "")}
             description={balanceWords(detail.child.balanceMinor)}
+            actions={
+              <a
+                className="button button--secondary"
+                href={"/api/ledger/parent/children/" + detail.child.studentId + "/statement.pdf"}
+                target="_blank"
+                rel="noopener"
+              >
+                <FileText size={18} aria-hidden="true" />
+                Download statement (PDF)<span className="visually-hidden">, opens in a new tab</span>
+              </a>
+            }
           />
           <div className="grid grid--two">
             <section className="child-card" aria-labelledby="balance-heading">

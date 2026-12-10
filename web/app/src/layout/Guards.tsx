@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Banknote, Hourglass, Inbox, LayoutDashboard, ScrollText, Users, Home } from "lucide-react";
+import { BarChart3, Banknote, Hourglass, Inbox, LayoutDashboard, ScrollText, Users } from "lucide-react";
 import { Navigate, useLocation } from "react-router";
 import { graphql } from "../api/graphql";
 import { isStaff, useSession } from "../api/session";
@@ -88,7 +88,7 @@ export function ParentArea() {
       subtitle="for parents"
       who={user.displayName}
       navLabel="Parent portal"
-      nav={[{ to: "/family", label: "My children", icon: Home }]}
+      nav={[]}
     />
   );
 }

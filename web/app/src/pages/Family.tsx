@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Copy } from "lucide-react";
+import { useAnnounce } from "../components/Announcer";
 import { Link } from "react-router";
 import { balanceWords } from "../api/format";
 import { graphql } from "../api/graphql";
@@ -49,6 +50,29 @@ export function Family() {
   );
 }
 
+/** A number to type into M-Pesa, with a button that copies it. */
+function CopyValue({ label, value }: { label: string; value: string }) {
+  const announce = useAnnounce();
+  return (
+    <span className="cluster">
+      <strong className="figures">{value}</strong>
+      <button
+        type="button"
+        className="button button--secondary button--small"
+        onClick={() => {
+          navigator.clipboard
+            ?.writeText(value)
+            .then(() => announce(label + " " + value + " copied."))
+            .catch(() => announce("Could not copy. The " + label.toLowerCase() + " is " + value + "."));
+        }}
+      >
+        <Copy size={16} aria-hidden="true" />
+        Copy<span className="visually-hidden"> {label.toLowerCase()}</span>
+      </button>
+    </span>
+  );
+}
+
 export function HowToPay({ child }: { child: Child }) {
   if (!child.paybill) {
     return <p className="muted">Please ask the school office how to pay.</p>;
@@ -59,10 +83,10 @@ export function HowToPay({ child }: { child: Child }) {
       <ol>
         <li>Choose Lipa na M-Pesa, then Pay Bill.</li>
         <li>
-          Business number: <strong className="figures">{child.paybill}</strong>
+          Business number: <CopyValue label="Business number" value={child.paybill} />
         </li>
         <li>
-          Account number: <strong className="figures">{child.admissionNumber}</strong>
+          Account number: <CopyValue label="Account number" value={child.admissionNumber} />
         </li>
         <li>Enter the amount, then your M-Pesa PIN.</li>
       </ol>

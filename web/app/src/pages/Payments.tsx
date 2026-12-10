@@ -48,6 +48,7 @@ export function Payments() {
         description="Everything received, from M-Pesa and the bank, newest first."
         actions={<ExportLinks report="payments" filters={filter} what="the payments shown" />}
       />
+      <div className="filters-box">
       <form className="filters" onSubmit={apply} aria-label="Filter payments">
         <TextField
           className="field--wide"
@@ -72,13 +73,19 @@ export function Payments() {
         </SelectField>
         <TextField label="From" type="date" value={draft.from ?? ""} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
         <TextField label="To" type="date" value={draft.to ?? ""} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
-        <button type="submit" className="button">
+        <button type="submit" className="button filters__submit">
           Show payments
         </button>
       </form>
+      </div>
       {query.isPending && <Loading what="payments" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
-      {data && data.total === 0 && <Empty title="No payments match">Try a wider date range or fewer filters.</Empty>}
+      {data && data.total === 0 &&
+        (FILTERS.some((key) => filter[key]) ? (
+          <Empty title="No payments match">Try a wider date range or fewer filters.</Empty>
+        ) : (
+          <Empty title="No payments yet">Payments appear here the moment M-Pesa or the bank reports them.</Empty>
+        ))}
       {data && data.total > 0 && (
         <section className="stack" aria-label="Payments found">
           <p role="status">

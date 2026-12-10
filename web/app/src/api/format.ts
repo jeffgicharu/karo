@@ -76,6 +76,15 @@ export const methodLabel: Record<string, string> = {
   AI_ASSISTED: "By a bursar, with the AI suggestion",
 };
 
+/** 254700000105 as "+254 700 000 105", which screen readers read in groups. Masked numbers stay as given. */
+export function phone(value: string): string {
+  return /^254\d{9}$/.test(value) ? "+254 " + value.slice(3, 6) + " " + value.slice(6, 9) + " " + value.slice(9) : value;
+}
+
+export function telHref(value: string): string | undefined {
+  return /^254\d{9}$/.test(value) ? "tel:+" + value : undefined;
+}
+
 export function plural(count: number, one: string, many: string = one + "s"): string {
   return count.toLocaleString("en-KE") + " " + (count === 1 ? one : many);
 }

@@ -80,6 +80,7 @@ export function Audit() {
         description="Every decision about money and every change to the school's set-up: who, what and when. Nothing here can be edited."
         actions={<ExportLinks report="audit-log" what="the whole audit log" />}
       />
+      <div className="filters-box">
       <form className="filters" onSubmit={apply} aria-label="Filter the audit log">
         <SelectField label="What happened" value={draft.action} onChange={(e) => setDraft({ ...draft, action: e.target.value })}>
           <option value="">Anything</option>
@@ -99,13 +100,19 @@ export function Audit() {
         />
         <TextField label="From" type="date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
         <TextField label="To" type="date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
-        <button type="submit" className="button">
+        <button type="submit" className="button filters__submit">
           Show
         </button>
       </form>
+      </div>
       {query.isPending && <Loading what="the audit log" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
-      {data && data.total === 0 && <Empty title="Nothing recorded">Nothing matches these filters.</Empty>}
+      {data && data.total === 0 &&
+        (Object.values(current).some(Boolean) ? (
+          <Empty title="Nothing matches">No entries match these filters.</Empty>
+        ) : (
+          <Empty title="Nothing recorded yet">Decisions about money and changes to the school's set-up will appear here.</Empty>
+        ))}
       {data && data.total > 0 && (
         <section className="stack" aria-label="Entries">
           <LedgerTable

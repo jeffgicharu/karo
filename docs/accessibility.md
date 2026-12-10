@@ -48,7 +48,20 @@ Colour contrast was also computed for every text and background pair in the desi
   focus; a payment was applied and a parent signed in with the keyboard alone; the skip link lands on the main
   content.
 
-Found and fixed during the check:
+A second review, by hand in a fresh browser, found more, all fixed and re-checked (84 checks clean again):
+
+- After signing out, the demo's one-click sign-ins disappeared until the page was reloaded.
+- Table captions wrapped one word per line once a table became cards.
+- The "arrears by age" bars had tracks of different lengths, so they were not on one scale; each value now has
+  its own column, and its own line on phones.
+- The daily chart's dates shrank with the chart to about 5 px on phones; they are now page text at a fixed,
+  readable size, with fewer of them on narrow screens.
+- Phone numbers read as one long number; they are shown as +254 700 000 105 and still dial.
+- Invoice numbers broke across lines, and empty cells showed as blank rows in cards.
+- Filters had labels at different heights; long lists on phones took a screen per student (now one compact
+  row each); the parent portal had a menu with one link (now none).
+
+Found and fixed during the first check:
 
 - The menu button showed on wide screens because a later rule outranked it.
 - Tables scrolled sideways at 200% text: their switch to cards now follows each table's own width, in text

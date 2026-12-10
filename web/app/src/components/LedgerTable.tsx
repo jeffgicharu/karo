@@ -1,4 +1,13 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+/** A list row for phones: the essentials on one line, the rest small beneath, the whole row a link. */
+export interface CompactRow {
+  to: string;
+  title: ReactNode;
+  figure: ReactNode;
+  detail: ReactNode;
+}
 
 export interface Column<T> {
   key: string;
@@ -21,6 +30,7 @@ export function LedgerTable<T>({
   rows,
   rowKey,
   footer,
+  compact,
 }: {
   caption: string;
   captionHidden?: boolean;
@@ -28,9 +38,11 @@ export function LedgerTable<T>({
   rows: T[];
   rowKey: (row: T) => string;
   footer?: ReactNode;
+  /** Shown instead of cards when the table no longer fits, for long lists on phones. */
+  compact?: (row: T) => CompactRow;
 }) {
   return (
-    <div className="table-wrap">
+    <div className={compact ? "table-wrap table-wrap--compact" : "table-wrap"}>
       <table className="ledger-table ledger-table--cards">
         <caption className={captionHidden ? "visually-hidden" : undefined}>{caption}</caption>
         <thead>
@@ -45,22 +57,45 @@ export function LedgerTable<T>({
         <tbody>
           {rows.map((row) => (
             <tr key={rowKey(row)}>
-              {columns.map((column) =>
-                column.rowHeader ? (
-                  <th key={column.key} scope="row" data-label={column.header} className={column.numeric ? "is-number" : undefined}>
-                    {column.cell(row)}
+              {columns.map((column) => {
+                const content = column.cell(row);
+                // An empty cell is left out when the row is shown as a card, rather than drawn as a blank line.
+                const empty = content === "" || content === null || content === undefined || content === false;
+                const className = [column.numeric ? "is-number" : "", empty ? "is-empty" : ""].join(" ").trim() || undefined;
+                // One wrapper per cell, so a card's two columns are always its label and its whole value.
+                return column.rowHeader ? (
+                  <th key={column.key} scope="row" data-label={column.header} className={className}>
+                    <span className="cell">{content}</span>
                   </th>
                 ) : (
-                  <td key={column.key} data-label={column.header} className={column.numeric ? "is-number" : undefined}>
-                    {column.cell(row)}
+                  <td key={column.key} data-label={column.header} className={className}>
+                    <span className="cell">{content}</span>
                   </td>
-                ),
-              )}
+                );
+              })}
             </tr>
           ))}
         </tbody>
         {footer && <tfoot>{footer}</tfoot>}
       </table>
+      {compact && (
+        <ul className="compact-list" aria-label={caption}>
+          {rows.map((row) => {
+            const item = compact(row);
+            return (
+              <li key={rowKey(row)}>
+                <Link to={item.to} className="compact-row">
+                  <span className="compact-row__main">
+                    <span className="compact-row__title">{item.title}</span>
+                    <span>{item.figure}</span>
+                  </span>
+                  <span className="compact-row__detail">{item.detail}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

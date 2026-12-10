@@ -68,18 +68,30 @@
   display: none;
 }
 
+/* The parent portal has no menu: the header keeps its controls and the page is centred. */
+.shell--simple .body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shell--simple .page {
+  border-left: 0;
+}
+
+.shell--simple .page__inner {
+  max-width: 56rem;
+  margin-inline: auto;
+}
+
 .body {
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
-  align-items: start;
 }
 
 .sidenav {
   position: sticky;
   top: 0;
-  min-height: calc(100vh - 4rem);
+  align-self: start;
   padding: var(--space-l) var(--space-s) var(--space-l) var(--space-l);
-  border-right: 1px solid var(--rule-strong);
 }
 
 .sidenav ul {
@@ -129,18 +141,11 @@
   display: none;
 }
 
-/* The page itself: a sheet of the cash book, with its red margin line. */
+/* The page itself: a sheet of the cash book, with its red margin line running the full height. */
 .page {
   min-width: 0;
-  padding: var(--space-xl) var(--space-l) var(--space-2xl) calc(var(--space-l) + 1.25rem);
-  background-image: linear-gradient(
-    to right,
-    transparent calc(var(--space-l) - 1px),
-    color-mix(in srgb, var(--margin-line) 50%, transparent) calc(var(--space-l) - 1px),
-    color-mix(in srgb, var(--margin-line) 50%, transparent) calc(var(--space-l) + 1px),
-    transparent calc(var(--space-l) + 1px)
-  );
-  background-repeat: no-repeat;
+  padding: var(--space-xl) var(--space-l) var(--space-2xl) var(--space-xl);
+  border-left: 2px solid color-mix(in srgb, var(--margin-line) 55%, transparent);
 }
 
 .page__inner {
@@ -211,6 +216,10 @@
     display: none;
   }
 
+  .shell--simple .topbar .account--wide {
+    display: flex;
+  }
+
   .account--narrow {
     display: flex;
     flex-wrap: wrap;
@@ -227,7 +236,7 @@
 
   .page {
     padding: var(--space-l) var(--space-m) var(--space-xl) var(--space-m);
-    background-image: none;
+    border-left: 0;
   }
 }
 
@@ -370,10 +379,15 @@ a > svg {
   border-color: var(--danger);
 }
 
+/* Filters on one grid: labels on one line, date fields the same width, hints that never shift the row. */
+.filters-box {
+  container: filters / inline-size;
+}
+
 .filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  align-items: start;
   gap: var(--space-s) var(--space-m);
   padding: var(--space-m);
   background: var(--paper-raised);
@@ -381,12 +395,17 @@ a > svg {
   border-radius: var(--radius);
 }
 
-.filters .field {
-  flex: 1 1 11rem;
+@container filters (min-width: 36rem) {
+  .filters .field--wide {
+    grid-column: span 2;
+  }
 }
 
-.filters .field--wide {
-  flex: 2 1 16rem;
+/* Lines the button up with the inputs, below their labels. */
+.filters__submit {
+  align-self: start;
+  justify-self: start;
+  margin-top: calc(1em * 1.55 + var(--space-2xs));
 }
 
 /* ---------- Surfaces ---------- */
@@ -428,6 +447,7 @@ a > svg {
 
 /* A total, written the way a bookkeeper writes one: figure on top, double rule beneath. */
 .total {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2xs);
   align-content: start;
@@ -448,7 +468,8 @@ a > svg {
   border-bottom: 4px double var(--ink);
   font-family: var(--font-figures);
   font-variant-numeric: tabular-nums;
-  font-size: var(--step-2);
+  /* As large as the card allows, up to the usual size; enlarged text still grows it. */
+  font-size: min(var(--step-2), 10.5cqi);
   letter-spacing: -0.03em;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -517,7 +538,7 @@ a > svg {
 
 .ledger-table th,
 .ledger-table td {
-  padding: var(--space-s) var(--space-s);
+  padding: var(--space-s) var(--space-xs);
   border-bottom: 1px solid var(--rule);
   text-align: left;
   vertical-align: top;
@@ -605,10 +626,85 @@ a > svg {
     text-align: left;
   }
 
+  .ledger-table--cards .cell {
+    min-width: 0;
+  }
+
+  .ledger-table--cards caption {
+    display: block;
+    width: auto;
+  }
+
+  .ledger-table--cards td.is-empty {
+    display: none;
+  }
+
+  /* The total row as one card with a double rule above it, not a double rule under every line. */
+  .ledger-table--cards tfoot tr {
+    border-top: 4px double var(--ink);
+  }
+
   .ledger-table--cards tfoot td,
   .ledger-table--cards tfoot th {
     border-top: 0;
+    border-bottom: 1px solid var(--rule);
   }
+
+  .ledger-table--cards tfoot td:last-child {
+    border-bottom: 0;
+  }
+
+  /* Lists that have a compact phone row show that instead of cards. */
+  .table-wrap--compact .ledger-table {
+    display: none;
+  }
+
+  .table-wrap--compact .compact-list {
+    display: grid;
+  }
+}
+
+.compact-list {
+  display: none;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.compact-row {
+  display: grid;
+  gap: 0.15rem;
+  min-height: var(--target);
+  padding: var(--space-s) var(--space-xs);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.compact-row:hover {
+  background: var(--paper-sunk);
+}
+
+.compact-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-s);
+}
+
+.compact-row__title {
+  color: var(--info);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+
+.compact-row__detail {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
 }
 
 /* ---------- Status ---------- */
@@ -714,9 +810,15 @@ a > svg {
 
 /* ---------- Charts ---------- */
 
+/* One grid for every bar, so all tracks are the same length whatever the value beside them says. */
+.bars-box {
+  container: bars / inline-size;
+}
+
 .bars {
   display: grid;
-  gap: var(--space-s);
+  grid-template-columns: minmax(6rem, max-content) minmax(6rem, 1fr) max-content;
+  gap: var(--space-s) var(--space-m);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -724,9 +826,9 @@ a > svg {
 
 .bars li {
   display: grid;
-  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-s);
 }
 
 .bars__label {
@@ -755,14 +857,29 @@ a > svg {
   white-space: nowrap;
 }
 
-@media (max-width: 36em) {
+/* Narrow: each bar on its own line, with its label above and its value below. */
+@container bars (max-width: 34rem) {
+  .bars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-m);
+  }
+
   .bars li {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2xs);
+  }
+
+  .bars__label {
+    font-weight: 600;
   }
 
   .bars__track {
-    grid-column: 1 / -1;
+    order: 2;
+  }
+
+  .bars__value {
     order: 3;
+    text-align: left;
   }
 }
 
@@ -780,10 +897,29 @@ a > svg {
   fill: var(--bar-track);
 }
 
-.column-chart text {
-  fill: var(--ink-soft);
-  font-family: var(--font-body);
-  font-size: 11px;
+.column-chart-box {
+  margin: 0;
+  container: chart / inline-size;
+}
+
+.column-chart__ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-s);
+  padding-top: var(--space-2xs);
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.column-chart__ticks span {
+  white-space: nowrap;
+}
+
+/* Fewer dates when the chart is narrow, so they never crowd. */
+@container chart (max-width: 30rem) {
+  .column-chart__ticks span:nth-child(even) {
+    display: none;
+  }
 }
 
 .column-chart line {

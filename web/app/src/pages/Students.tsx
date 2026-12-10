@@ -44,6 +44,7 @@ export function Students() {
         description="Every student, their class and what their family owes."
         actions={<ExportLinks report="students" filters={{ search, classId }} what="the students shown" />}
       />
+      <div className="filters-box">
       <form className="filters" onSubmit={apply} aria-label="Find students">
         <TextField
           className="field--wide"
@@ -60,10 +61,11 @@ export function Students() {
             </option>
           ))}
         </SelectField>
-        <button type="submit" className="button">
+        <button type="submit" className="button filters__submit">
           Find
         </button>
       </form>
+      </div>
       {query.isPending && <Loading what="students" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
       {data && data.total === 0 && <Empty title="No students match">Check the spelling, or search by admission number.</Empty>}
@@ -74,6 +76,12 @@ export function Students() {
             captionHidden
             rowKey={(s) => s.id}
             rows={data.items}
+            compact={(s) => ({
+              to: "/students/" + s.id,
+              title: s.fullName,
+              figure: <Balance minor={s.balanceMinor} />,
+              detail: [s.admissionNumber, s.className, s.active ? null : "Left"].filter(Boolean).join(" · "),
+            })}
             columns={[
               { key: "admission", header: "Admission", cell: (s) => <span className="figures">{s.admissionNumber}</span> },
               { key: "name", header: "Student", rowHeader: true, cell: (s) => <Link to={"/students/" + s.id}>{s.fullName}</Link> },

@@ -77,8 +77,11 @@ export function useSignOut() {
   return useMutation({
     mutationFn: () => http<unknown>("/api/session/logout", { method: "POST" }),
     onSettled: () => {
+      const demo = client.getQueryData<Session>(["session"])?.demo ?? false;
       client.clear();
-      client.setQueryData(["session"], { authenticated: false, user: null, demo: false } satisfies Session);
+      // Signed out, but still on the demo: keep its one-click sign-ins, then confirm with the server.
+      client.setQueryData(["session"], { authenticated: false, user: null, demo } satisfies Session);
+      client.invalidateQueries({ queryKey: ["session"] });
     },
   });
 }

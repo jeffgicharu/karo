@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, CircleAlert, FileText, RotateCcw, UserSearch, X } from "lucide-react";
+import { ArrowLeft, Check, CircleAlert, FileText, Info, RotateCcw, UserSearch, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { channelLabel, dateTime, kes, methodLabel, percent } from "../api/format";
+import { channelLabel, dateTime, kes, methodLabel, percent, phone } from "../api/format";
 import { graphql } from "../api/graphql";
 import { http } from "../api/http";
+import { useSession } from "../api/session";
 import type { PaymentDetail, StudentRow, Suggestion } from "../api/types";
 import { useAnnounce } from "../components/Announcer";
 import { Dialog } from "../components/Dialog";
@@ -70,6 +71,9 @@ export function PaymentPage({ from }: { from: "queue" | "payments" }) {
 
 function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (action: Action) => void }) {
   const p = detail.payment;
+  const session = useSession();
+  // Head teachers see every decision; the bursar makes them (the server enforces this too).
+  const canDecide = session.data?.user?.role === "BURSAR";
   const open = p.unallocatedMinor > 0 && p.status !== "REFUND_REQUESTED";
   return (
     <>
@@ -98,7 +102,7 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
           <dt>Payer</dt>
           <dd>{p.payerName || "Not given"}</dd>
           <dt>Payer's phone</dt>
-          <dd className="figures">{p.payerPhone || "Not given"}</dd>
+          <dd className="figures">{p.payerPhone ? phone(p.payerPhone) : "Not given"}</dd>
           <dt>Paid into</dt>
           <dd>
             {channelLabel[p.channel] ?? p.channel} <span className="figures">{p.collectionAccount}</span>
@@ -110,7 +114,13 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
         </dl>
       </section>
 
-      {open && (
+      {open && !canDecide && (
+        <div className="notice notice--info">
+          <Info size={20} aria-hidden="true" />
+          <div>{kes(p.unallocatedMinor)} is waiting for the bursar to decide who it is for.</div>
+        </div>
+      )}
+      {open && canDecide && (
         <section className="panel" aria-labelledby="decide-heading">
           <div className="panel__head">
             <h2 id="decide-heading">Decide who this is for</h2>
@@ -214,7 +224,9 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
                 key: "actions",
                 header: "Action",
                 cell: (a) =>
-                  a.reversedAt ? (
+                  !canDecide ? (
+                    a.reversedAt ? <span className="muted">Taken back {dateTime(a.reversedAt)}</span> : ""
+                  ) : a.reversedAt ? (
                     <span className="muted">Taken back {dateTime(a.reversedAt)}</span>
                   ) : (
                     <button

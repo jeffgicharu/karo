@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, MessageSquareText } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { date, kes, plural } from "../api/format";
+import { date, dateTime, kes, phone, plural, telHref } from "../api/format";
 import { graphql } from "../api/graphql";
 import { http } from "../api/http";
+import { useSession } from "../api/session";
 import type { ArrearsRow, Page, SchoolClass } from "../api/types";
 import { useAnnounce } from "../components/Announcer";
 import { Dialog } from "../components/Dialog";
@@ -32,6 +33,8 @@ function shillingsToMinor(text: string | null): number | undefined {
 }
 
 export function Arrears() {
+  const session = useSession();
+  const canRemind = session.data?.user?.role === "BURSAR";
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("page") ?? 0) || 0);
   const classId = params.get("classId") || undefined;
@@ -58,10 +61,12 @@ export function Arrears() {
         description="Families with fees still owed, the most owed first, and how long the oldest unpaid fee has been due."
         actions={
           <>
-            <button type="button" className="button" onClick={() => setReminding(true)}>
-              <MessageSquareText size={18} aria-hidden="true" />
-              Send reminders
-            </button>
+            {canRemind && (
+              <button type="button" className="button" onClick={() => setReminding(true)}>
+                <MessageSquareText size={18} aria-hidden="true" />
+                Send reminders
+              </button>
+            )}
             <ExportLinks
               report="arrears"
               filters={{ classId, minimumBalanceMinor: minimum ? String(minimum) : undefined }}
@@ -70,6 +75,7 @@ export function Arrears() {
           </>
         }
       />
+      <div className="filters-box">
       <form className="filters" onSubmit={apply} aria-label="Filter arrears">
         <SelectField label="Class" value={draft.classId} onChange={(e) => setDraft({ ...draft, classId: e.target.value })}>
           <option value="">All classes</option>
@@ -85,10 +91,11 @@ export function Arrears() {
           value={draft.minimum}
           onChange={(e) => setDraft({ ...draft, minimum: e.target.value })}
         />
-        <button type="submit" className="button">
+        <button type="submit" className="button filters__submit">
           Show
         </button>
       </form>
+      </div>
       {query.isPending && <Loading what="arrears" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
       {data && data.total === 0 && <Empty title="No one owes money">Every family matching the filters is paid up.</Empty>}
@@ -102,6 +109,23 @@ export function Arrears() {
             captionHidden
             rowKey={(r) => r.studentId}
             rows={data.items}
+            compact={(r) => ({
+              to: "/students/" + r.studentId,
+              title: r.fullName,
+              figure: (
+                <span className="balance owed">
+                  <span className="money">{kes(r.balanceMinor)}</span> <span className="balance__word">owed</span>
+                </span>
+              ),
+              detail: [
+                r.admissionNumber,
+                r.className,
+                r.daysOwing === 1 ? "1 day" : r.daysOwing + " days",
+                r.guardianName ? r.guardianName + (r.guardianPhone ? ", " + phone(r.guardianPhone) : "") : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            })}
             columns={[
               {
                 key: "student",
@@ -132,10 +156,13 @@ export function Arrears() {
                   r.guardianName ? (
                     <span className="stack stack--s">
                       <span>{r.guardianName}</span>
-                      <a className="figures" href={"tel:+" + r.guardianPhone}>
-                        {r.guardianPhone}
-                        <span className="visually-hidden">, call</span>
-                      </a>
+                      {r.guardianPhone && telHref(r.guardianPhone) ? (
+                        <a className="figures" href={telHref(r.guardianPhone)}>
+                          {phone(r.guardianPhone)}
+                        </a>
+                      ) : (
+                        <span className="figures">{r.guardianPhone}</span>
+                      )}
                     </span>
                   ) : (
                     <span className="muted">None on record</span>
@@ -162,12 +189,27 @@ export function Arrears() {
   );
 }
 
+const REMINDER_PREVIEW = `query($minimum: Long) {
+  reminderStatus { lastRequestedAt nextAllowedAt canSendNow }
+  arrears(minimumBalanceMinor: $minimum, size: 1) { total owedMinor }
+}`;
+
 function RemindDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [amount, setAmount] = useState("1000");
   const [tried, setTried] = useState(false);
   const announce = useAnnounce();
   const client = useQueryClient();
   const minor = shillingsToMinor(amount);
+  const preview = useQuery({
+    queryKey: ["reminder-preview", minor],
+    queryFn: () =>
+      graphql<{
+        reminderStatus: { lastRequestedAt: string | null; nextAllowedAt: string; canSendNow: boolean };
+        arrears: { total: number; owedMinor: number };
+      }>(REMINDER_PREVIEW, { minimum: minor }),
+    enabled: open && !!minor && minor >= 100,
+  });
+  const status = preview.data?.reminderStatus;
   const remind = useMutation({
     mutationFn: () => http<{ students: number }>("/api/ledger/reminders", { method: "POST", body: { minimumBalanceMinor: minor } }),
     onSuccess: (run) => {
@@ -198,6 +240,28 @@ function RemindDialog({ open, onClose }: { open: boolean; onClose: () => void })
           onChange={(e) => setAmount(e.target.value)}
           error={tried && (!minor || minor < 100) ? "Enter an amount of at least KES 1" : undefined}
         />
+        {preview.data && (
+          <p role="status">
+            {preview.data.arrears.total === 0
+              ? "No family owes that much, so no texts would be sent."
+              : "This will text the families of " +
+                plural(preview.data.arrears.total, "student") +
+                " owing at least " +
+                kes(minor ?? 0) +
+                ", " +
+                kes(preview.data.arrears.owedMinor) +
+                " between them."}
+          </p>
+        )}
+        {status && !status.canSendNow && (
+          <div className="notice notice--attention" role="status">
+            <CircleAlert size={20} aria-hidden="true" />
+            <div>
+              Today's round has already gone{status.lastRequestedAt ? ", at " + dateTime(status.lastRequestedAt) : ""}. The next round
+              can be sent from {dateTime(status.nextAllowedAt)}.
+            </div>
+          </div>
+        )}
         {remind.isError && (
           <div className="notice notice--danger" role="alert">
             <CircleAlert size={20} aria-hidden="true" />
@@ -205,11 +269,13 @@ function RemindDialog({ open, onClose }: { open: boolean; onClose: () => void })
           </div>
         )}
         <div className="cluster">
-          <button type="submit" className="button" disabled={remind.isPending}>
-            {remind.isPending ? "Sending…" : "Send reminders"}
-          </button>
+          {(!status || status.canSendNow) && (
+            <button type="submit" className="button" disabled={remind.isPending}>
+              {remind.isPending ? "Sending…" : "Send reminders"}
+            </button>
+          )}
           <button type="button" className="button button--secondary" onClick={onClose}>
-            Cancel
+            {status && !status.canSendNow ? "Close" : "Cancel"}
           </button>
         </div>
       </form>
