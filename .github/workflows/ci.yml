@@ -29,6 +29,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # SonarCloud reads the history to tell new code from old.
+          fetch-depth: 0
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -44,6 +47,20 @@ jobs:
 
       - name: Build and test
         run: ./gradlew build
+
+      # Runs once SonarCloud is connected (the SONAR_TOKEN secret exists). An outage there must not hold up a
+      # release, so a failed analysis is reported but does not fail the build.
+      - name: Analyse with SonarCloud
+        if: env.IS_RELEASE == 'true'
+        continue-on-error: true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [[ -z $SONAR_TOKEN ]]; then
+            echo "::notice::SonarCloud is not connected yet; analysis skipped."
+            exit 0
+          fi
+          ./gradlew sonar --no-configuration-cache
 
       - name: Upload test reports
         if: failure()

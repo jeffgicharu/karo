@@ -1,6 +1,7 @@
-// Shared Java settings for every module: toolchain, compiler flags, formatting and tests.
+// Shared Java settings for every module: toolchain, compiler flags, formatting, tests and coverage.
 plugins {
     java
+    jacoco
     id("com.diffplug.spotless")
 }
 
@@ -46,6 +47,19 @@ tasks.withType<Test>().configureEach {
         events("failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
+}
+
+// Coverage as XML for SonarCloud, written by every build after the tests run.
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.named("test"))
+    reports {
+        xml.required = true
+        html.required = false
+    }
+}
+
+tasks.named("check") {
+    dependsOn(tasks.named("jacocoTestReport"))
 }
 
 spotless {
