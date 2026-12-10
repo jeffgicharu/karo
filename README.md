@@ -45,6 +45,14 @@ never receives a phone number, and stops at a hard monthly budget. Both the rule
 measured on a labelled evaluation set; results are in [`docs/evaluation`](docs/evaluation) and the design
 in [ADR 17](docs/adr/0017-ai-assisted-matching.md).
 
+## Dashboard and parent portal
+
+A web app under `/app/` gives bursars and head teachers the day's collections, the term's progress by class,
+the review queue, arrears with SMS reminders, reports, exports and an audit log. Parents sign in with a code
+sent to their phone and see each child's balance, how to pay, statements and PDF receipts. Every screen is
+checked for keyboard use, screen readers, 200% text and contrast in both themes; see
+[`docs/accessibility.md`](docs/accessibility.md).
+
 ## Running it locally
 
 You need Docker and a JDK (17 or later) to run Gradle. The build downloads Java 21 if you don't

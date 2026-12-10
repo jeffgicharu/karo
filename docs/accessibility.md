@@ -1,0 +1,59 @@
+# Accessibility
+
+The dashboard and the parent portal are checked screen by screen before each release. This page records the
+method and the latest results.
+
+## What is checked
+
+For every screen, signed in as the right role:
+
+| Check | How |
+|---|---|
+| WCAG 2.2 AA, including contrast | axe-core, in light and dark themes, at 1280 px, 390 px and 640 px wide |
+| No sideways scrolling | the page's width compared with the window's, at every size below |
+| Text at 200% | the browser's default font size doubled (as a reader sets it), at 1280 px |
+| Page zoom at 200% | a 640 px window, which is what 200% zoom gives on a 1280 px screen |
+| Overlap | screenshots of every combination, looked at |
+| Keyboard | scripted walks: focus order and visible focus on every control, the skip link, dialogs opening and closing with focus returned, a payment decided and a parent signed in using only the keyboard |
+| Screen readers | the accessibility tree: landmarks, one h1 per page, named tables, lists and controls, announcements after actions |
+
+Colour contrast was also computed for every text and background pair in the design tokens: all are at least
+4.5:1 in both themes, including text on the tinted status backgrounds.
+
+## Screens
+
+| Screen | Address | Who |
+|---|---|---|
+| Sign in (staff and parent tabs) | `/app/sign-in` | Anyone |
+| Overview | `/app/overview` | Bursar, head teacher |
+| Review queue | `/app/queue` | Bursar, head teacher |
+| A payment, with its decisions | `/app/queue/{id}` and `/app/payments/{id}` | Bursar, head teacher |
+| Payments | `/app/payments` | Bursar, head teacher |
+| Students | `/app/students` | Bursar, head teacher |
+| A student: guardians, receipts, statement | `/app/students/{id}` | Bursar, head teacher |
+| Arrears, with fee reminders | `/app/arrears` | Bursar, head teacher |
+| Reports | `/app/reports` | Bursar, head teacher |
+| Audit log | `/app/audit` | Bursar, head teacher |
+| Your children | `/app/family` | Parent |
+| A child: balance, how to pay, receipts, statement | `/app/family/{id}` | Parent |
+| Page not found | any other address under `/app/` | Anyone |
+
+## Latest results
+
+10 December 2026, against a local stack with the demo school and three weeks of M-Pesa payments:
+
+- 14 screens, each in six combinations (light and dark at 1280 px and 390 px, 200% text, 200% zoom): 84
+  checks, no axe-core violations and no sideways scrolling.
+- Keyboard: every control reachable in a logical order with a visible focus ring; dialogs trap and return
+  focus; a payment was applied and a parent signed in with the keyboard alone; the skip link lands on the main
+  content.
+
+Found and fixed during the check:
+
+- The menu button showed on wide screens because a later rule outranked it.
+- Tables scrolled sideways at 200% text: their switch to cards now follows each table's own width, in text
+  units, instead of the window's.
+- Balances in red carried "owed" by colour alone; the word is now shown.
+- After asking for a sign-in code, focus fell to the page body; it now moves to the code field.
+- Submit buttons were disabled until forms were complete, with faint text; they stay enabled and explain what
+  is missing.

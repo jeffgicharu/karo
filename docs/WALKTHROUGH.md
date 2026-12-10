@@ -398,7 +398,45 @@ The reasoning is in ADR 18.
 
 ---
 
-## 11. When something fails: dead letters
+## 11. The dashboard and the parent portal
+
+Both live in one React app under `/app/` (`web/app/`), served by the same nginx as the product site.
+
+### Who sees what
+
+- **Bursars and head teachers** (`/app/overview` and the menu beside it): the day's money, the term's
+  collections by class, the review queue, payments, students, arrears, reports and the audit log. Lists can
+  be downloaded as CSV or Excel.
+- **Parents** (`/app/family`): each child's balance, how to pay by M-Pesa, the statement and PDF receipts.
+  They sign in with a six-digit code sent by text message to the number the school has for them.
+
+### How a screen gets its data
+
+Each screen makes one GraphQL request to the ledger (`/api/ledger/graphql`), through the gateway, which adds
+the signed token as for any other call. The ledger reads the school (or the parent's phone) from that token,
+never from the request, so one school cannot ask for another's data. The schema, with a description of every
+field, is `services/ledger/src/main/resources/graphql/schema.graphqls`; the queries are in
+`adapter/in/graphql/`.
+
+Decisions go through the REST API instead: applying a payment, taking it back, a refund, reminders. Each
+asks for a reason, which goes into the audit log.
+
+### The audit log
+
+`audit/AuditTrail.java` writes one sentence for every decision about money and every change to the school's
+set-up, in the same transaction as the change, with who did it: the signed-in person, or the part of Karo
+that acted, such as automatic matching. A database trigger makes the table append-only. Downloads of
+families' details are logged too.
+
+### Built for reading
+
+The person presenting Karo has low vision, so every screen is checked: both themes, phone and desktop widths,
+text at 200%, keyboard only, and the accessibility tree a screen reader uses. `docs/accessibility.md` lists
+the screens, the method and the results; ADR 19 explains the choices.
+
+---
+
+## 12. When something fails: dead letters
 
 If the ledger cannot process an event, it retries 5 times with growing pauses. Then the event is parked in
 `payments.received.v1.dlt` with the error in its headers, and the ledger moves on to the next one. Nothing
@@ -410,7 +448,7 @@ succeeded. The runbook is `docs/runbooks/dead-letters.md`.
 
 ---
 
-## 12. Why each big decision was made
+## 13. Why each big decision was made
 
 The full reasoning is in `docs/adr/`. The short versions:
 
@@ -428,10 +466,11 @@ The full reasoning is in `docs/adr/`. The short versions:
 | SOAP feed polled with a cursor (ADR 16) | What Kenyan banks actually offer; crash-safe | REST, or push |
 | AI suggests, people decide (ADR 17) | A confident wrong match moves a family's money; review is cheap | Let the model apply sure matches |
 | Events carry the message's details (ADR 18) | Notify keeps working when the ledger is slow; replays show the balance at the time | Notify asks the ledger |
+| One accessible web app, GraphQL reads (ADR 19) | No extra container; each screen in one request; every control checked by us | A component library; two apps |
 
 ---
 
-## 13. Questions you will be asked
+## 14. Questions you will be asked
 
 **"What happens if Kafka goes down during the term-start rush?"**
 Intake keeps accepting payments: they are committed to PostgreSQL with their outbox rows. The relay retries
@@ -497,6 +536,16 @@ oldest has waited.
 Rarely, by design. If notify stops after the provider accepted a message but before Karo recorded it, the
 message is sent again. The alternative risks never sending it. A repeated Kafka event cannot cause a
 duplicate, because every message has a unique key.
+
+**"Why GraphQL for the dashboard but REST for everything else?"**
+The dashboard's screens each need several things at once (today's money, the term, the queue, arrears). One
+GraphQL request gets exactly that, with types the browser can rely on. Changes are a different matter: each
+needs validation, a reason and an audit record, which suit plain REST endpoints with one job each.
+
+**"How do you know the dashboard is accessible?"**
+Every screen is run through axe-core for WCAG 2.2 AA in both themes and at three widths, with text doubled,
+and screenshots are looked at for overlap. Keyboard paths through the main tasks are scripted. The results,
+and the problems the checks found and how they were fixed, are in `docs/accessibility.md`.
 
 **"Why is M-Pesa validation set to always accept?"**
 Rejecting sends the parent's money back over a typo. Karo's job is to deal with messy references, so it
