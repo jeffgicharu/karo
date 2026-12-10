@@ -9,16 +9,23 @@ import ThemeToggle from "../components/ThemeToggle.astro";
 interface Props {
   title: string;
   description: string;
-  current?: "home" | "status";
+  current?: "home" | "status" | "developers" | "architecture";
 }
 
 const { title, description, current = "home" } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const nav = [
   { href: "/#how-it-works", label: "How it works" },
-  { href: "/#parents", label: "Parents" },
-  { href: "/#engineering", label: "Engineering" },
+  { href: "/architecture/", label: "Architecture", key: "architecture" },
+  { href: "/developers/", label: "Developers", key: "developers" },
   { href: "/status/", label: "Status", key: "status" },
+];
+const pages = [
+  { href: "/app/", label: "Open the demo" },
+  { href: "/architecture/", label: "Architecture" },
+  { href: "/developers/", label: "API reference" },
+  { href: "/developers/graphql/", label: "GraphQL explorer" },
+  { href: "/status/", label: "System status" },
 ];
 ---
 
@@ -43,9 +50,9 @@ const nav = [
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="page site-header__inner">
-        <a class="wordmark" href="/" aria-label="Karo, home">
+        <a class="wordmark" href="/">
           <span class="wordmark__name">Karo</span>
-          <span class="wordmark__gloss" aria-hidden="true">school fees, reconciled</span>
+          <span class="wordmark__gloss">school fees, reconciled</span>
         </a>
         <nav class="site-nav" aria-label="Main">
           <ul>
@@ -77,7 +84,17 @@ const nav = [
         <div class="site-footer__meta">
           <p>Built in Nairobi by <a href="https://jeffgicharu.com">Jeff Gicharu</a>.</p>
           <p>Every school, student and payment on this site is invented.</p>
-          <p><a href="/status/">System status</a></p>
+          <nav class="site-footer__pages" aria-label="Site">
+            <ul>
+              {
+                pages.map((page) => (
+                  <li>
+                    <a href={page.href}>{page.label}</a>
+                  </li>
+                ))
+              }
+            </ul>
+          </nav>
         </div>
       </div>
     </footer>
@@ -194,6 +211,19 @@ const nav = [
     gap: var(--space-2xs);
     color: var(--ink-soft);
     font-size: var(--step--1);
+  }
+  .site-footer__pages ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-m);
+    margin: var(--space-xs) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .site-footer__pages a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 
   @media (min-width: 52rem) {

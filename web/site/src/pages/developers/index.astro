@@ -1,0 +1,678 @@
+---
+import Base from "../../layouts/Base.astro";
+import DemoSession from "../../components/DemoSession.astro";
+import { anchor, basePath, groups, info, schemaDocs, server, type Field } from "../../lib/openapi";
+
+const usedSchemas = new Set(schemaDocs.map((schema) => schema.name));
+const fieldLabel = (field: Field) => field.name + (field.required ? "" : " (optional)");
+---
+
+<Base
+  title="API reference · Karo"
+  description="Karo's REST API for students, fees, payments and the review queue, with examples that run against the live demo."
+  current="developers"
+>
+  <header class="dev-head">
+    <div class="page">
+      <p class="eyebrow">Developers</p>
+      <h1 class="dev-head__title">The API behind the dashboards</h1>
+      <p class="dev-head__lead">{info.description}</p>
+      <nav class="dev-tabs" aria-label="Developer pages">
+        <a href="/developers/" aria-current="page">REST reference</a>
+        <a href="/developers/graphql/">GraphQL explorer</a>
+        <a href="/architecture/">Architecture</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page dev-body">
+    <aside class="dev-toc" aria-label="On this page">
+      <p class="dev-toc__title">On this page</p>
+      <ol>
+        <li><a href="#basics">The basics</a></li>
+        {
+          groups.map((group) => (
+            <li>
+              <a href={`#${group.slug}`}>{group.tag}</a>
+            </li>
+          ))
+        }
+        <li><a href="#schemas">Objects</a></li>
+        <li><a href="#incoming">Payments coming in</a></li>
+      </ol>
+    </aside>
+
+    <div class="dev-main">
+      <section id="basics" class="basics" aria-labelledby="basics-title">
+        <h2 id="basics-title">The basics</h2>
+        <dl class="facts">
+          <div>
+            <dt>Base address</dt>
+            <dd><code>{server}</code></dd>
+          </div>
+          <div>
+            <dt>Signing in</dt>
+            <dd>
+              A session cookie from <code>POST /api/session/login</code> (or <code>/api/session/demo</code> here). The gateway
+              swaps it for a short-lived token before the request reaches the ledger; browsers never see a token.
+            </dd>
+          </div>
+          <div>
+            <dt>Changes</dt>
+            <dd>
+              Every <code>POST</code> and <code>PUT</code> carries <code>X-XSRF-TOKEN</code>: the value of the{" "}
+              <code>XSRF-TOKEN</code> cookie that <code>GET /api/session</code> sets.
+            </dd>
+          </div>
+          <div>
+            <dt>Money</dt>
+            <dd>Whole cents of Kenyan shillings in fields ending <code>Minor</code>: <code>150000</code> is KES 1,500.</dd>
+          </div>
+          <div>
+            <dt>Dates</dt>
+            <dd>ISO 8601. Days are Nairobi days; moments are UTC with a zone.</dd>
+          </div>
+          <div>
+            <dt>Errors</dt>
+            <dd>
+              Problem details (RFC 9457) whose <code>detail</code> is fit to show a person: 400 for invalid fields, 403 when
+              the role may not, 404 for anything missing or belonging to another school, 409 for a duplicate, and 422 when a
+              rule forbids the change, such as applying more than a payment holds.
+            </dd>
+          </div>
+        </dl>
+
+        <h3 class="basics__try">Try it on the demo school</h3>
+        <p>
+          Sign in as one of the demo school's staff and the <strong>Send</strong> buttons below fetch real data. The demo is
+          rebuilt every night at 03:00, Nairobi time.
+        </p>
+        <DemoSession />
+      </section>
+
+      {
+        groups.map((group) => (
+          <section id={group.slug} class="group" aria-labelledby={`${group.slug}-title`}>
+            <h2 id={`${group.slug}-title`}>{group.tag}</h2>
+            {group.note && <p class="group__note">{group.note}</p>}
+
+            {group.operations.map((op) => (
+              <article id={anchor(op)} class="op" aria-labelledby={`${anchor(op)}-title`}>
+                <h3 id={`${anchor(op)}-title`} class="op__summary">
+                  {op.summary}
+                </h3>
+                <p class="op__line">
+                  <span class={`op__method op__method--${op.method.toLowerCase()}`}>{op.method}</span>
+                  <code class="op__path">
+                    {basePath}
+                    {op.path}
+                  </code>
+                </p>
+                {op.description && <p class="op__description">{op.description}</p>}
+
+                {op.pathParams.length + op.queryParams.length > 0 && (
+                  <div class="op__block">
+                    <h4>Parameters</h4>
+                    <dl class="fields">
+                      {[...op.pathParams, ...op.queryParams].map((field) => (
+                        <div>
+                          <dt>
+                            <code>{field.name}</code>
+                            {field.required && <span class="tag">required</span>}
+                          </dt>
+                          <dd>
+                            <span class="fields__type">{field.type}</span>
+                            {field.notes.length > 0 && <span class="fields__notes">{field.notes.join("; ")}</span>}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+
+                {op.body && (
+                  <div class="op__block">
+                    <h4>Request body</h4>
+                    <p class="op__io">
+                      {op.body.ref && usedSchemas.has(op.body.ref) ? (
+                        <a href={`#schema-${op.body.ref}`}>{op.body.type}</a>
+                      ) : (
+                        op.body.type
+                      )}{" "}
+                      <span class="op__media">as {op.body.media}</span>
+                    </p>
+                  </div>
+                )}
+
+                {op.response && (
+                  <div class="op__block">
+                    <h4>Response</h4>
+                    <p class="op__io">
+                      <span class="op__status">{op.response.status}</span>{" "}
+                      {op.file ? (
+                        "a file to download"
+                      ) : op.response.ref && usedSchemas.has(op.response.ref) ? (
+                        <a href={`#schema-${op.response.ref}`}>{op.response.type}</a>
+                      ) : (
+                        op.response.type
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {(op.tryable || op.file) && (
+                  <form
+                    class="try"
+                    data-try
+                    data-path={op.path}
+                    data-file={op.file ? "true" : undefined}
+                    aria-label={`Try: ${op.summary}`}
+                  >
+                    <div class="try__fields">
+                    {[...op.pathParams.map((f) => ({ ...f, in: "path" })), ...op.queryParams.map((f) => ({ ...f, in: "query" }))].map(
+                      (field) => (
+                        <label class="try__field">
+                          <span class="try__label">{fieldLabel(field)}</span>
+                          {field.options ? (
+                            <select name={field.name} data-in={field.in} required={field.required}>
+                              {!field.required && <option value="">Any</option>}
+                              {field.options.map((option) => (
+                                <option value={option}>{option}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              name={field.name}
+                              data-in={field.in}
+                              required={field.required}
+                              type={field.input === "date" ? "date" : "text"}
+                              inputmode={field.input === "integer" ? "numeric" : undefined}
+                              pattern={field.input === "integer" ? "[0-9]*" : undefined}
+                              list={field.input === "uuid" ? "seen-ids" : undefined}
+                              autocomplete="off"
+                              spellcheck="false"
+                            />
+                          )}
+                        </label>
+                      ),
+                    )}
+                    </div>
+                    <div class="try__actions">
+                      <button type="submit" class="button button--primary">
+                        {op.file ? "Open the file" : "Send"}
+                        <span class="visually-hidden">: {op.summary}</span>
+                      </button>
+                      {op.pathParams.some((f) => f.input === "uuid") && (
+                        <span class="try__hint">IDs from earlier answers on this page are offered as you type.</span>
+                      )}
+                    </div>
+                    <div class="try__result" data-result hidden>
+                      <p class="try__status" data-status role="status"></p>
+                      <pre class="try__body" data-body tabindex="0" aria-label="Response body" />
+                    </div>
+                  </form>
+                )}
+              </article>
+            ))}
+          </section>
+        ))
+      }
+
+      <section id="schemas" class="group" aria-labelledby="schemas-title">
+        <h2 id="schemas-title">Objects</h2>
+        <p class="group__note">What the endpoints above send and return.</p>
+        <div class="schemas">
+          {
+            schemaDocs.map((schema) => (
+              <section id={`schema-${schema.name}`} class="schema" aria-labelledby={`schema-${schema.name}-title`}>
+                <h3 id={`schema-${schema.name}-title`} class="schema__name">
+                  {schema.name}
+                </h3>
+                {schema.fields.length === 0 ? (
+                  <p class="schema__empty">No fields.</p>
+                ) : (
+                  <dl class="fields">
+                    {schema.fields.map((field) => (
+                      <div>
+                        <dt>
+                          <code>{field.name}</code>
+                          {field.required && <span class="tag">required</span>}
+                        </dt>
+                        <dd>
+                          <span class="fields__type">
+                            {field.ref && usedSchemas.has(field.ref) ? (
+                              <a href={`#schema-${field.ref}`}>{field.type}</a>
+                            ) : (
+                              field.type
+                            )}
+                          </span>
+                          {field.notes.length > 0 && <span class="fields__notes">{field.notes.join("; ")}</span>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            ))
+          }
+        </div>
+      </section>
+
+      <section id="incoming" class="group" aria-labelledby="incoming-title">
+        <h2 id="incoming-title">Payments coming in</h2>
+        <p class="group__note">Karo does not take payments itself. It is told about them in two ways.</p>
+        <div class="incoming">
+          <article class="incoming__item">
+            <h3>M-Pesa paybill callbacks</h3>
+            <p>
+              Each school's paybill is registered with Safaricom's Daraja API. Safaricom posts every payment to{" "}
+              <code>/api/intake/c2b/&lbrace;token&rbrace;/validate</code> and then <code>/confirm</code>. Daraja does not sign
+              its callbacks, so the path carries a long secret only Safaricom knows; a wrong one gets a 404. A repeated
+              confirmation is accepted and ignored, so a payment is never counted twice.
+            </p>
+          </article>
+          <article class="incoming__item">
+            <h3>The bank's statement feed</h3>
+            <p>
+              Karo asks the school's bank for new statement lines over SOAP every few minutes, with WS-Security
+              credentials, and remembers where it stopped. Statement files uploaded by hand go through the same path.
+            </p>
+          </article>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <datalist id="seen-ids"></datalist>
+</Base>
+
+<script>
+  import { mountDemoSession } from "../../scripts/demo-session";
+  import { mountTryForms } from "../../scripts/try-api";
+
+  mountDemoSession();
+  mountTryForms();
+</script>
+
+<style>
+  .dev-head {
+    padding-block: var(--space-2xl) var(--space-xl);
+    border-bottom: 1px solid var(--rule);
+  }
+  .dev-head__title {
+    max-width: 18ch;
+    font-size: var(--step-4);
+    line-height: 1.02;
+  }
+  .dev-head__lead {
+    max-width: var(--measure);
+    font-size: var(--step-1);
+    color: var(--ink-soft);
+  }
+  .dev-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-l);
+    margin-top: var(--space-l);
+  }
+  .dev-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .dev-tabs a:hover,
+  .dev-tabs a[aria-current="page"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--margin);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+
+  .dev-body {
+    display: grid;
+    gap: var(--space-xl);
+    padding-top: var(--space-xl);
+  }
+  .dev-toc {
+    display: none;
+  }
+  .dev-main {
+    min-width: 0;
+  }
+  @media (min-width: 64rem) {
+    .dev-body {
+      grid-template-columns: 13rem minmax(0, 1fr);
+    }
+    .dev-toc {
+      display: block;
+      position: sticky;
+      top: 5.5rem;
+      align-self: start;
+      max-height: calc(100vh - 7rem);
+      overflow: auto;
+    }
+  }
+  .dev-toc__title {
+    margin: 0 0 var(--space-xs);
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .dev-toc ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-left: 1px solid var(--rule-strong);
+  }
+  .dev-toc a {
+    display: block;
+    padding: 0.3rem 0 0.3rem var(--space-s);
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .dev-toc a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  .basics h2,
+  .group h2 {
+    font-size: var(--step-3);
+    margin-bottom: var(--space-s);
+  }
+  .group {
+    margin-top: var(--space-2xl);
+    padding-top: var(--space-xl);
+    border-top: 2px solid var(--ink);
+  }
+  .group__note {
+    max-width: var(--measure);
+    color: var(--ink-soft);
+  }
+  .basics__try {
+    margin-top: var(--space-xl);
+    font-size: var(--step-1);
+  }
+
+  .facts {
+    display: grid;
+    gap: 0;
+    margin: var(--space-l) 0 0;
+    border-top: 1px solid var(--rule);
+  }
+  .facts > div {
+    display: grid;
+    gap: var(--space-2xs);
+    padding-block: var(--space-s);
+    border-bottom: 1px solid var(--rule);
+  }
+  .facts dt {
+    font-weight: 600;
+  }
+  .facts dd {
+    margin: 0;
+    max-width: var(--measure);
+    color: var(--ink-soft);
+  }
+  @media (min-width: 46rem) {
+    .facts > div {
+      grid-template-columns: 10rem minmax(0, 1fr);
+      gap: var(--space-l);
+    }
+  }
+
+  code {
+    font-family: var(--font-figures);
+    font-size: 0.86em;
+    overflow-wrap: anywhere;
+  }
+
+  .op {
+    padding-block: var(--space-l);
+    border-bottom: 1px solid var(--rule);
+    scroll-margin-top: 5rem;
+  }
+  .op__summary {
+    font-size: var(--step-1);
+    line-height: 1.25;
+  }
+  .op__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xs);
+    margin: var(--space-xs) 0 0;
+  }
+  .op__method {
+    display: inline-block;
+    min-width: 3.4rem;
+    padding: 0.1rem 0.4rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.2rem;
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: center;
+  }
+  .op__method--get {
+    color: var(--credit);
+  }
+  .op__method--post,
+  .op__method--put {
+    color: var(--attention);
+  }
+  .op__path {
+    font-size: var(--step--1);
+    color: var(--ink);
+  }
+  .op__description {
+    max-width: var(--measure);
+    margin-top: var(--space-s);
+    color: var(--ink-soft);
+  }
+  .op__block {
+    margin-top: var(--space-m);
+  }
+  .op__block h4 {
+    margin: 0 0 var(--space-2xs);
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .op__io {
+    margin: 0;
+  }
+  .op__media {
+    color: var(--ink-faint);
+    font-size: var(--step--1);
+  }
+  .op__status {
+    font-family: var(--font-figures);
+    font-size: 0.86em;
+    font-weight: 600;
+  }
+
+  .fields {
+    margin: 0;
+  }
+  .fields > div {
+    display: grid;
+    gap: 0.1rem;
+    padding-block: 0.45rem;
+    border-bottom: 1px dashed var(--rule);
+  }
+  .fields > div:last-child {
+    border-bottom: 0;
+  }
+  .fields dt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-xs);
+  }
+  .fields dd {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-s);
+  }
+  .fields__type {
+    font-weight: 500;
+  }
+  .fields__notes {
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  @media (min-width: 46rem) {
+    .fields > div {
+      grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr);
+      gap: var(--space-l);
+    }
+  }
+  .tag {
+    font-family: var(--font-figures);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    color: var(--margin);
+  }
+
+  .try {
+    display: grid;
+    gap: var(--space-s);
+    margin-top: var(--space-m);
+    padding: var(--space-m);
+    border-radius: var(--radius);
+    background: var(--paper-sunk);
+    container-type: inline-size;
+  }
+  .try__field {
+    display: grid;
+    gap: var(--space-2xs);
+  }
+  .try__label {
+    font-family: var(--font-figures);
+    font-size: 0.8rem;
+  }
+  .try input,
+  .try select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font: inherit;
+    font-family: var(--font-figures);
+    font-size: 0.9rem;
+  }
+  .try input:focus-visible,
+  .try select:focus-visible,
+  .try__body:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .try__fields {
+    display: grid;
+    gap: var(--space-s);
+  }
+  .try__fields:empty {
+    display: none;
+  }
+  @container (min-width: 36rem) {
+    .try__fields {
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    }
+  }
+  .try__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s);
+  }
+  .try__hint {
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  .try__result[hidden] {
+    display: none;
+  }
+  .try__status {
+    margin: 0;
+    font-family: var(--font-figures);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .try__status[data-ok="false"] {
+    color: var(--margin);
+  }
+  .try__body {
+    max-height: 28rem;
+    margin: var(--space-xs) 0 0;
+    padding: var(--space-s);
+    overflow: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    font-family: var(--font-figures);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .schemas {
+    display: grid;
+    gap: var(--space-m);
+    margin-top: var(--space-l);
+  }
+  .schema {
+    padding: var(--space-m);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    scroll-margin-top: 5rem;
+  }
+  .schema:target {
+    border-color: var(--margin);
+    box-shadow: 0 0 0 2px var(--margin);
+  }
+  .schema__name {
+    margin-bottom: var(--space-xs);
+    font-family: var(--font-figures);
+    font-size: var(--step-0);
+    font-weight: 600;
+  }
+  .schema__empty {
+    color: var(--ink-soft);
+  }
+
+  .incoming {
+    display: grid;
+    gap: var(--space-l);
+    margin-top: var(--space-l);
+  }
+  .incoming__item h3 {
+    font-size: var(--step-1);
+  }
+  .incoming__item p {
+    max-width: var(--measure);
+    color: var(--ink-soft);
+  }
+  @media (min-width: 52rem) {
+    .incoming {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

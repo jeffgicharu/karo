@@ -47,22 +47,26 @@ class SetupController {
     }
 
     @GetMapping("/classes")
+    @Operation(summary = "The school's classes and streams")
     List<ClassView> classes(@AuthenticationPrincipal KaroPrincipal caller) {
         return setup.classes(caller.requireSchool()).stream().map(ClassView::of).toList();
     }
 
     @GetMapping("/terms")
+    @Operation(summary = "The school's terms, newest first")
     List<TermView> terms(@AuthenticationPrincipal KaroPrincipal caller) {
         return setup.terms(caller.requireSchool()).stream().map(TermView::of).toList();
     }
 
     @PostMapping("/terms")
+    @Operation(summary = "Create a term")
     @ResponseStatus(HttpStatus.CREATED)
     TermView createTerm(@AuthenticationPrincipal KaroPrincipal caller, @Valid @RequestBody NewTerm term) {
         return TermView.of(setup.createTerm(caller.requireSchool(), term.name(), term.startsOn(), term.endsOn()));
     }
 
     @GetMapping("/fee-items")
+    @Operation(summary = "What the school charges for: tuition, activities, optional lunch or transport")
     List<FeeItemView> feeItems(@AuthenticationPrincipal KaroPrincipal caller) {
         return setup.feeItems(caller.requireSchool()).stream()
                 .map(FeeItemView::of)
@@ -70,12 +74,14 @@ class SetupController {
     }
 
     @PostMapping("/fee-items")
+    @Operation(summary = "Add a fee item", description = "Optional items are charged only to students who take them.")
     @ResponseStatus(HttpStatus.CREATED)
     FeeItemView createFeeItem(@AuthenticationPrincipal KaroPrincipal caller, @Valid @RequestBody NewFeeItem item) {
         return FeeItemView.of(setup.createFeeItem(caller.requireSchool(), item.code(), item.name(), item.optional()));
     }
 
     @GetMapping("/terms/{termId}/fee-structures")
+    @Operation(summary = "What each class pays in a term, item by item")
     List<FeeStructureView> feeStructures(@AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID termId) {
         return setup.feeStructures(caller.requireSchool(), termId).stream()
                 .map(FeeStructureView::of)

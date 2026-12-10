@@ -3,6 +3,8 @@ package com.jeffgicharu.karo.ledger.adapter.in.web;
 import com.jeffgicharu.karo.ledger.exports.Exports;
 import com.jeffgicharu.karo.security.KaroPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -38,8 +40,20 @@ class ExportController {
                     + " Filters that do not apply to a report are ignored.")
     ResponseEntity<byte[]> export(
             @AuthenticationPrincipal KaroPrincipal caller,
-            @PathVariable String report,
-            @PathVariable String format,
+            @Parameter(
+                            schema =
+                                    @Schema(
+                                            allowableValues = {
+                                                "arrears",
+                                                "payments",
+                                                "students",
+                                                "daily-collections",
+                                                "term-summary",
+                                                "audit-log"
+                                            }))
+                    @PathVariable
+                    String report,
+            @Parameter(schema = @Schema(allowableValues = {"csv", "xlsx"})) @PathVariable String format,
             @RequestParam(required = false) UUID classId,
             @RequestParam(required = false) Long minimumBalanceMinor,
             @RequestParam(required = false) UUID termId,

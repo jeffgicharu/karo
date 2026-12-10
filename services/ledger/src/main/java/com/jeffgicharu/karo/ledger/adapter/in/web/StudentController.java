@@ -98,6 +98,7 @@ class StudentController {
     }
 
     @PostMapping("/students")
+    @Operation(summary = "Enrol a student with their guardians")
     @ResponseStatus(HttpStatus.CREATED)
     StudentDetail enrol(@AuthenticationPrincipal KaroPrincipal caller, @Valid @RequestBody NewStudent student) {
         UUID school = caller.requireSchool();
@@ -129,6 +130,7 @@ class StudentController {
     }
 
     @GetMapping("/students/{studentId}")
+    @Operation(summary = "A student, their guardians and what they owe")
     StudentDetail student(@AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID studentId) {
         return detail(caller.requireSchool(), studentId);
     }
@@ -150,6 +152,7 @@ class StudentController {
     }
 
     @GetMapping("/students/{studentId}/statement")
+    @Operation(summary = "A student's statement of account: every charge, payment and credit in order")
     Statements.Statement statement(@AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID studentId) {
         return statements.forStudent(caller.requireSchool(), studentId);
     }

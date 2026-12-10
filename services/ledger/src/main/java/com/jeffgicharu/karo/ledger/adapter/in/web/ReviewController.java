@@ -91,6 +91,7 @@ class ReviewController {
     }
 
     @PostMapping("/payments/{paymentId}/suggestions/{suggestionId}/dismissal")
+    @Operation(summary = "Dismiss a suggestion that is wrong, with the reason")
     @PreAuthorize(BURSAR_ONLY)
     ReviewQueue.PaymentDetail dismiss(
             @AuthenticationPrincipal KaroPrincipal caller,

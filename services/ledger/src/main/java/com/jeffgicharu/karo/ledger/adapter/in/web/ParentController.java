@@ -3,6 +3,7 @@ package com.jeffgicharu.karo.ledger.adapter.in.web;
 import com.jeffgicharu.karo.ledger.billing.Statements;
 import com.jeffgicharu.karo.ledger.parents.ParentView;
 import com.jeffgicharu.karo.security.KaroPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import java.util.UUID;
@@ -25,11 +26,13 @@ class ParentController {
     }
 
     @GetMapping("/parent/children")
+    @Operation(summary = "The signed-in parent's children, with what each owes")
     List<ParentView.Child> children(@AuthenticationPrincipal KaroPrincipal caller) {
         return parents.children(caller.phone());
     }
 
     @GetMapping("/parent/children/{studentId}/statement")
+    @Operation(summary = "One of the parent's own children's statement of account")
     Statements.Statement statement(@AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID studentId) {
         return parents.statement(caller.phone(), studentId);
     }

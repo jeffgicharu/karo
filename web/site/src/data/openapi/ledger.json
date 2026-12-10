@@ -1,0 +1,1931 @@
+{
+  "components" : {
+    "schemas" : {
+      "AccountView" : {
+        "properties" : {
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "channel" : {
+            "enum" : [ "MPESA_PAYBILL", "BANK_ACCOUNT" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AllocationDecision" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 280,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "shares" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ShareRequest"
+            },
+            "maxItems" : 10,
+            "minItems" : 0,
+            "type" : "array"
+          },
+          "suggestionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason", "shares" ],
+        "type" : "object"
+      },
+      "AllocationView" : {
+        "properties" : {
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "amountMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "confidence" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "decidedBy" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "receiptNumber" : {
+            "type" : "string"
+          },
+          "reversedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "studentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Child" : {
+        "properties" : {
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "balanceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "className" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "paybill" : {
+            "type" : "string"
+          },
+          "schoolId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "schoolName" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ClassView" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "stream" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DecisionView" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "decidedBy" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "FeeAmount" : {
+        "properties" : {
+          "amountMinor" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "feeItemId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amountMinor", "feeItemId" ],
+        "type" : "object"
+      },
+      "FeeAmounts" : {
+        "properties" : {
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FeeAmount"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "lines" ],
+        "type" : "object"
+      },
+      "FeeItemView" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "optional" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "FeeStructureView" : {
+        "properties" : {
+          "classId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FeeAmount"
+            },
+            "type" : "array"
+          },
+          "termId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "GuardianView" : {
+        "properties" : {
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "primary" : {
+            "type" : "boolean"
+          },
+          "relationship" : {
+            "type" : "string"
+          },
+          "smsLanguage" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ImportReport" : {
+        "properties" : {
+          "created" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "errors" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RowError"
+            },
+            "type" : "array"
+          },
+          "updated" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InvoiceRun" : {
+        "properties" : {
+          "issued" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "skipped" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Item" : {
+        "properties" : {
+          "amountMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "description" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Line" : {
+        "properties" : {
+          "balanceAfterMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "chargedMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "string"
+          },
+          "effectiveAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "entryId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Item"
+            },
+            "type" : "array"
+          },
+          "paidMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NewAccount" : {
+        "properties" : {
+          "accountNumber" : {
+            "minLength" : 1,
+            "pattern" : "[0-9 ]{5,20}",
+            "type" : "string"
+          },
+          "channel" : {
+            "enum" : [ "MPESA_PAYBILL", "BANK_ACCOUNT" ],
+            "type" : "string"
+          },
+          "label" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountNumber", "channel" ],
+        "type" : "object"
+      },
+      "NewCharge" : {
+        "properties" : {
+          "amountMinor" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "description" : {
+            "maxLength" : 140,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "amountMinor", "description" ],
+        "type" : "object"
+      },
+      "NewCredit" : {
+        "properties" : {
+          "amountMinor" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "description" : {
+            "maxLength" : 140,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "BURSARY", "DISCOUNT", "WAIVER" ],
+            "type" : "string"
+          },
+          "termId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amountMinor", "description", "kind" ],
+        "type" : "object"
+      },
+      "NewFeeItem" : {
+        "properties" : {
+          "code" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9_]+",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "optional" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "code", "name" ],
+        "type" : "object"
+      },
+      "NewGuardian" : {
+        "properties" : {
+          "fullName" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "phone" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "relationship" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "smsLanguage" : {
+            "pattern" : "en|sw",
+            "type" : "string"
+          }
+        },
+        "required" : [ "fullName", "phone" ],
+        "type" : "object"
+      },
+      "NewStudent" : {
+        "properties" : {
+          "admissionNumber" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "className" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "fullName" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "guardians" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NewGuardian"
+            },
+            "type" : "array"
+          },
+          "optionalItems" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "stream" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "admissionNumber", "fullName" ],
+        "type" : "object"
+      },
+      "NewTerm" : {
+        "properties" : {
+          "endsOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "startsOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "endsOn", "name", "startsOn" ],
+        "type" : "object"
+      },
+      "PageViewStudentSummary" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StudentSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PaymentDetail" : {
+        "properties" : {
+          "allocations" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AllocationView"
+            },
+            "type" : "array"
+          },
+          "decisions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DecisionView"
+            },
+            "type" : "array"
+          },
+          "payment" : {
+            "$ref" : "#/components/schemas/PaymentSummary"
+          }
+        },
+        "type" : "object"
+      },
+      "PaymentSummary" : {
+        "properties" : {
+          "accountReference" : {
+            "type" : "string"
+          },
+          "amountMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "channel" : {
+            "type" : "string"
+          },
+          "collectionAccount" : {
+            "type" : "string"
+          },
+          "externalReference" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "narrative" : {
+            "type" : "string"
+          },
+          "paidAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "payerName" : {
+            "type" : "string"
+          },
+          "payerPhone" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "suggestions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StoredSuggestion"
+            },
+            "type" : "array"
+          },
+          "unallocatedMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "QueuePage" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "waitingMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Reason" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 280,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ReminderRequest" : {
+        "properties" : {
+          "minimumBalanceMinor" : {
+            "format" : "int64",
+            "minimum" : 100,
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ReminderRun" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "students" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "RowError" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          },
+          "row" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Share" : {
+        "properties" : {
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "amountMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ShareRequest" : {
+        "properties" : {
+          "amountMinor" : {
+            "exclusiveMinimum" : 0,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "studentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amountMinor", "studentId" ],
+        "type" : "object"
+      },
+      "Statement" : {
+        "properties" : {
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "balanceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Line"
+            },
+            "type" : "array"
+          },
+          "studentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "StoredSuggestion" : {
+        "properties" : {
+          "confidence" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "evidence" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "shares" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Share"
+            },
+            "type" : "array"
+          },
+          "source" : {
+            "enum" : [ "RULES", "AI" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "StudentDetail" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "balanceMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "classId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "className" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "guardians" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GuardianView"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "StudentSummary" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "admissionNumber" : {
+            "type" : "string"
+          },
+          "className" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TermView" : {
+        "properties" : {
+          "endsOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "startsOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "csrf" : {
+        "description" : "Required on every change: the value of the XSRF-TOKEN cookie, which GET /api/session sets.",
+        "in" : "header",
+        "name" : "X-XSRF-TOKEN",
+        "type" : "apiKey"
+      },
+      "session" : {
+        "description" : "Set by signing in at /api/session/login or /api/session/demo. Scripts cannot read it.",
+        "in" : "cookie",
+        "name" : "KARO_SESSION",
+        "type" : "apiKey"
+      }
+    }
+  },
+  "info" : {
+    "description" : "Students, fees, payments and the review queue of one school. Every request acts for the signed-in person and sees only their school; a parent sees only their own children. Amounts are whole cents of Kenyan shillings (KES 1 = 100). The dashboards read through GraphQL at /api/ledger/graphql; this API is for changes, files and integrations.",
+    "title" : "Karo ledger API",
+    "version" : "1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/allocations/{allocationId}/reversal" : {
+      "post" : {
+        "operationId" : "reverse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "allocationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Undo an allocation made in error; the payment returns to the queue",
+        "tags" : [ "Review queue" ]
+      }
+    },
+    "/classes" : {
+      "get" : {
+        "operationId" : "classes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ClassView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The school's classes and streams",
+        "tags" : [ "School set-up" ]
+      }
+    },
+    "/collection-accounts" : {
+      "get" : {
+        "operationId" : "accounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/AccountView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The paybills and bank accounts the school collects fees into",
+        "tags" : [ "School set-up" ]
+      },
+      "post" : {
+        "description" : "An account number can belong to only one school; adding one that another school has fails.",
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewAccount"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Add a paybill or bank account",
+        "tags" : [ "School set-up" ]
+      }
+    },
+    "/exports/{report}.{format}" : {
+      "get" : {
+        "description" : "Reports: arrears, payments, students, daily-collections, term-summary, audit-log. Filters that do not apply to a report are ignored.",
+        "operationId" : "export",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "report",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "arrears", "payments", "students", "daily-collections", "term-summary", "audit-log" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "format",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "csv", "xlsx" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "classId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minimumBalanceMinor",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "termId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "channel",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "search",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Download a list or report",
+        "tags" : [ "Exports" ]
+      }
+    },
+    "/fee-items" : {
+      "get" : {
+        "operationId" : "feeItems",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/FeeItemView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What the school charges for: tuition, activities, optional lunch or transport",
+        "tags" : [ "School set-up" ]
+      },
+      "post" : {
+        "description" : "Optional items are charged only to students who take them.",
+        "operationId" : "createFeeItem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewFeeItem"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FeeItemView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Add a fee item",
+        "tags" : [ "School set-up" ]
+      }
+    },
+    "/parent/children" : {
+      "get" : {
+        "operationId" : "children",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/Child"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The signed-in parent's children, with what each owes",
+        "tags" : [ "Parents" ]
+      }
+    },
+    "/parent/children/{studentId}/statement" : {
+      "get" : {
+        "operationId" : "statement_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Statement"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of the parent's own children's statement of account",
+        "tags" : [ "Parents" ]
+      }
+    },
+    "/parent/children/{studentId}/statement.pdf" : {
+      "get" : {
+        "operationId" : "statementForParent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of the parent's own children's statement, as PDF",
+        "tags" : [ "Receipts" ]
+      }
+    },
+    "/parent/receipts/{allocationId}" : {
+      "get" : {
+        "operationId" : "forParent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "allocationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A receipt for one of the parent's own children, as PDF",
+        "tags" : [ "Receipts" ]
+      }
+    },
+    "/payments/{paymentId}" : {
+      "get" : {
+        "operationId" : "payment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A payment with its allocations and every decision made about it",
+        "tags" : [ "Review queue" ]
+      }
+    },
+    "/payments/{paymentId}/allocations" : {
+      "post" : {
+        "description" : "Pass suggestionId when accepting a suggestion, so the decision is recorded as such.",
+        "operationId" : "allocate",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AllocationDecision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Apply a payment to one student or split it",
+        "tags" : [ "Review queue" ]
+      }
+    },
+    "/payments/{paymentId}/refund-request" : {
+      "post" : {
+        "operationId" : "requestRefund",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Flag what is left of a payment for the school to refund",
+        "tags" : [ "Review queue" ]
+      }
+    },
+    "/payments/{paymentId}/suggestions/{suggestionId}/dismissal" : {
+      "post" : {
+        "operationId" : "dismiss",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "suggestionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Reason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Dismiss a suggestion that is wrong, with the reason",
+        "tags" : [ "Review queue" ]
+      }
+    },
+    "/receipts/{allocationId}" : {
+      "get" : {
+        "operationId" : "forStaff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "allocationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A receipt for money applied to a student, as PDF",
+        "tags" : [ "Receipts" ]
+      }
+    },
+    "/reminders" : {
+      "post" : {
+        "description" : "At most once a day per school. Messages respect quiet hours, so some go out later.",
+        "operationId" : "remind",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReminderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReminderRun"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Remind families who owe at least an amount (in cents)",
+        "tags" : [ "Reminders" ]
+      }
+    },
+    "/review-queue" : {
+      "get" : {
+        "operationId" : "queue",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 25,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/QueuePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Payments waiting for a decision, newest first, with suggestions",
+        "tags" : [ "Review queue" ]
+      }
+    },
+    "/students" : {
+      "get" : {
+        "description" : "Searches names and admission numbers; filter by class.",
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "classId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 200,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageViewStudentSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Find students",
+        "tags" : [ "Students" ]
+      },
+      "post" : {
+        "operationId" : "enrol",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewStudent"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Enrol a student with their guardians",
+        "tags" : [ "Students" ]
+      }
+    },
+    "/students/import" : {
+      "post" : {
+        "description" : "Columns: admission_number, full_name, class, stream, guardian_name, guardian_phone, guardian_relationship, guardian2_name, guardian2_phone, guardian2_relationship, optional_items. Existing admission numbers are updated. Bad rows are reported and skipped.",
+        "operationId" : "importCsv",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Import students and guardians from CSV",
+        "tags" : [ "Students" ]
+      }
+    },
+    "/students/{studentId}" : {
+      "get" : {
+        "operationId" : "student",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A student, their guardians and what they owe",
+        "tags" : [ "Students" ]
+      }
+    },
+    "/students/{studentId}/charges" : {
+      "post" : {
+        "operationId" : "charge",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewCharge"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+                    "format" : "int64",
+                    "type" : "integer"
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Charge a one-off amount, such as a trip",
+        "tags" : [ "Students" ]
+      }
+    },
+    "/students/{studentId}/credits" : {
+      "post" : {
+        "description" : "Only school admins may grant credits.",
+        "operationId" : "credit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewCredit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "additionalProperties" : {
+                    "format" : "uuid",
+                    "type" : "string"
+                  },
+                  "type" : "object"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Grant a bursary, discount or waiver",
+        "tags" : [ "Students" ]
+      }
+    },
+    "/students/{studentId}/statement" : {
+      "get" : {
+        "operationId" : "statement",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Statement"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A student's statement of account: every charge, payment and credit in order",
+        "tags" : [ "Students" ]
+      }
+    },
+    "/students/{studentId}/statement.pdf" : {
+      "get" : {
+        "operationId" : "statementForStaff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A student's statement of account, as PDF",
+        "tags" : [ "Receipts" ]
+      }
+    },
+    "/terms" : {
+      "get" : {
+        "operationId" : "terms",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/TermView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The school's terms, newest first",
+        "tags" : [ "School set-up" ]
+      },
+      "post" : {
+        "operationId" : "createTerm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewTerm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TermView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Create a term",
+        "tags" : [ "School set-up" ]
+      }
+    },
+    "/terms/{termId}/fee-structures" : {
+      "get" : {
+        "operationId" : "feeStructures",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "termId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/FeeStructureView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What each class pays in a term, item by item",
+        "tags" : [ "School set-up" ]
+      }
+    },
+    "/terms/{termId}/fee-structures/{classId}" : {
+      "put" : {
+        "operationId" : "setFeeStructure",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "termId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "classId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FeeAmounts"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FeeStructureView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Set what each fee item costs for a class in a term",
+        "tags" : [ "School set-up" ]
+      }
+    },
+    "/terms/{termId}/invoices" : {
+      "post" : {
+        "description" : "Invoices every active student in each class with a fee structure. Students who already have this term's invoice are skipped, so the call can be repeated safely.",
+        "operationId" : "issueInvoices",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "termId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvoiceRun"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Issue the term's invoices",
+        "tags" : [ "School set-up" ]
+      }
+    }
+  },
+  "security" : [ {
+    "session" : [ ]
+  } ],
+  "servers" : [ {
+    "description" : "The live demo, through the gateway",
+    "url" : "https://karo.jeffgicharu.com/api/ledger"
+  } ]
+}

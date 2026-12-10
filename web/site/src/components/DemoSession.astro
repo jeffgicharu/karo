@@ -1,0 +1,82 @@
+---
+// Sign in to the live demo from a developer page, so the examples run against the demo school's real data.
+interface Props {
+  /** Parents see only their own children, so a page about staff data can leave the parent out. */
+  parent?: boolean;
+}
+const { parent = true } = Astro.props;
+---
+
+<div class="session" data-demo-session data-state="out">
+  <div class="session__text">
+    <p class="session__label">Live demo</p>
+    <p class="session__status" data-session-status aria-live="polite">Checking whether you are signed in…</p>
+    <p class="session__error" data-session-error role="alert" hidden></p>
+  </div>
+  <div class="session__actions" data-signed-out>
+    <span class="session__prompt" id="session-prompt">Sign in as</span>
+    <div class="session__buttons" role="group" aria-labelledby="session-prompt">
+      <button type="button" class="button button--primary" data-persona="bursar">Peter, bursar</button>
+      <button type="button" class="button button--quiet" data-persona="head">Grace, head teacher</button>
+      {parent && <button type="button" class="button button--quiet" data-persona="parent">James, parent</button>}
+    </div>
+  </div>
+  <div class="session__actions" data-signed-in hidden>
+    <button type="button" class="button button--quiet" data-sign-out>Sign out</button>
+  </div>
+</div>
+
+<style>
+  .session {
+    display: grid;
+    gap: var(--space-m);
+    padding: var(--space-m) var(--space-l);
+    border: 1px solid var(--rule-strong);
+    border-left: 4px solid var(--margin);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+  }
+  .session[data-state="in"] {
+    border-left-color: var(--credit);
+  }
+  .session__label {
+    margin: 0;
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .session__status {
+    margin: var(--space-2xs) 0 0;
+    font-weight: 500;
+  }
+  .session__error {
+    margin: var(--space-2xs) 0 0;
+    color: var(--margin);
+  }
+  .session__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s);
+  }
+  .session__actions[hidden] {
+    display: none;
+  }
+  .session__prompt {
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  .session__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+  @media (min-width: 52rem) {
+    .session {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+  }
+</style>

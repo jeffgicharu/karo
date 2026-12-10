@@ -35,6 +35,7 @@ class CollectionAccountController {
     }
 
     @GetMapping("/collection-accounts")
+    @Operation(summary = "The paybills and bank accounts the school collects fees into")
     @PreAuthorize("hasAnyRole('BURSAR', 'SCHOOL_ADMIN')")
     List<Schools.AccountView> accounts(@AuthenticationPrincipal KaroPrincipal caller) {
         return schools.collectionAccounts(caller.requireSchool());
