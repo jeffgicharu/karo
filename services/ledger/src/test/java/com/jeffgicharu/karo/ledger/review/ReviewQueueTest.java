@@ -94,6 +94,16 @@ class ReviewQueueTest {
     }
 
     @Test
+    void appliesAnExactAdmissionNumberEvenFromAPhoneSharedWithASibling() throws Exception {
+        UUID payment = receive("MA-2024-0032", "254700000103", 500_000);
+
+        mvc.perform(get("/payments/{id}", payment).header("Authorization", bursar))
+                .andExpect(jsonPath("$.payment.status").value("MATCHED"))
+                .andExpect(jsonPath("$.allocations[0].fullName").value("Kevin Mwangi"))
+                .andExpect(jsonPath("$.allocations[0].method").value("EXACT_REFERENCE"));
+    }
+
+    @Test
     void queuesASiblingSplitForTheBursarToApprove() throws Exception {
         UUID payment = receive("mwangi kids", "254700000103", 0); // amount set to their combined balance below
 

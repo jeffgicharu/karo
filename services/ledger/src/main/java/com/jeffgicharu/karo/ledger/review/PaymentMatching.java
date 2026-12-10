@@ -20,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
  * for the bursar with ranked suggestions when they are not.
  *
  * <p>Automatic application needs a single student, confidence of at least 0.9 (configurable), and a clear
- * lead over the next suggestion. Splits between siblings are always left for a person to approve.
+ * lead over the next suggestion, or the student's exact admission number with no other student matching
+ * theirs. Splits between siblings are always left for a person to approve.
  */
 @Service
 public class PaymentMatching {
@@ -60,9 +61,12 @@ public class PaymentMatching {
         }
         Suggestion best = ranked.getFirst();
         double runnerUp = ranked.size() > 1 ? ranked.get(1).confidence() : 0;
+        // An exact admission number (confidence 1.0) names the student outright: a sibling who shares the
+        // payer's phone scores highly too, but cannot outweigh it unless their own admission number also matched.
+        boolean named = best.confidence() >= 1.0 && runnerUp < 1.0;
         boolean certain = !best.isSplit()
                 && best.confidence() >= properties.autoApplyConfidence()
-                && best.confidence() - runnerUp >= properties.autoApplyMargin();
+                && (named || best.confidence() - runnerUp >= properties.autoApplyMargin());
         if (!certain) {
             suggestions.save(schoolId, payment.paymentId(), PaymentSuggestions.Source.RULES, ranked);
             return false;

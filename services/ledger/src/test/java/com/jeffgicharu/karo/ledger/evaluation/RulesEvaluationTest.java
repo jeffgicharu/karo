@@ -35,12 +35,13 @@ class RulesEvaluationTest {
         for (MatchingEvalSet.Case c : set.cases) {
             List<Suggestion> ranked = engine.suggest(c.clues(), set.students);
             Set<String> top = ranked.isEmpty() ? Set.of() : admissionNumbers(ranked.getFirst());
+            double runnerUp = ranked.size() > 1 ? ranked.get(1).confidence() : 0;
+            boolean named = !ranked.isEmpty() && ranked.getFirst().confidence() >= 1.0 && runnerUp < 1.0;
+            // The same rule as PaymentMatching.
             boolean auto = !ranked.isEmpty()
                     && !ranked.getFirst().isSplit()
                     && ranked.getFirst().confidence() >= AUTO_APPLY
-                    && ranked.getFirst().confidence()
-                                    - (ranked.size() > 1 ? ranked.get(1).confidence() : 0)
-                            >= MARGIN;
+                    && (named || ranked.getFirst().confidence() - runnerUp >= MARGIN);
             boolean right = c.isRight(top);
             if (auto && right) {
                 autoRight++;
