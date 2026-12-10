@@ -6,6 +6,31 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${KARO_DB_HOST:localhost}:${KARO_DB_PORT:15432}/${KARO_DB_NAME:karo}
+    username: ${KARO_LEDGER_DB_USER:karo_ledger}
+    password: ${KARO_LEDGER_DB_PASSWORD:karo_ledger}
+    hikari:
+      schema: ${KARO_LEDGER_DB_SCHEMA:karo_ledger}
+      maximum-pool-size: 10
+      minimum-idle: 2
+  flyway:
+    schemas: ${KARO_LEDGER_DB_SCHEMA:karo_ledger}
+  kafka:
+    bootstrap-servers: ${KARO_KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+        compression.type: lz4
+    consumer:
+      group-id: ledger
+      auto-offset-reset: earliest
+      properties:
+        max.poll.records: 100
+    listener:
+      concurrency: 3
 
 server:
   port: ${PORT:9120}
