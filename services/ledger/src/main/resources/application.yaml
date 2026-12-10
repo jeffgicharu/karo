@@ -46,6 +46,13 @@ karo:
   security:
     issuer: ${KARO_ISSUER:http://localhost:9100}
     jwk-set-uri: ${KARO_JWKS_URL:http://localhost:9100/oauth2/jwks}
+  ai:
+    enabled: ${KARO_AI_ENABLED:false}
+    api-key: ${KARO_ANTHROPIC_KEY:}
+    workspace-id: ${KARO_ANTHROPIC_WORKSPACE_ID:}
+    model: ${KARO_AI_MODEL:claude-opus-5-5}
+    monthly-budget-usd: ${KARO_AI_MONTHLY_BUDGET_USD:4.00}
+    max-calls-per-hour: ${KARO_AI_MAX_CALLS_PER_HOUR:20}
   demo:
     school-id: e01a0289-c0aa-4a64-baa3-51eb72aadfec
     mpesa-short-code: ${KARO_DEMO_MPESA_SHORT_CODE:600984}

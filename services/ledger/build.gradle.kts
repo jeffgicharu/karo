@@ -12,6 +12,7 @@ dependencies {
     implementation(libs.flyway.postgresql)
     implementation(libs.springdoc.webmvc.api)
     implementation(libs.commons.csv)
+    implementation(libs.anthropic)
     runtimeOnly(libs.postgresql)
 
     testImplementation(project(":libs:testing"))

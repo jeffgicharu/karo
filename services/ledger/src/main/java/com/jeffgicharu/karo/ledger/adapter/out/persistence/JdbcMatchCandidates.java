@@ -74,6 +74,35 @@ class JdbcMatchCandidates implements MatchCandidates {
                         rs.getString("class_name"),
                         rs.getLong("balance_minor")))
                 .list();
+        return withGuardians(schoolId, rows);
+    }
+
+    @Override
+    public List<CandidateStudent> everyStudent(UUID schoolId, int limit) {
+        List<Row> rows = jdbc.sql("""
+                        select s.id, s.admission_number, s.admission_key, s.full_name, a.balance_minor,
+                               coalesce(c.name || coalesce(' ' || c.stream, ''), null) as class_name
+                        from student s
+                        join ledger_account a on a.student_id = s.id
+                        left join school_class c on c.id = s.class_id
+                        where s.school_id = :school and s.status = 'ACTIVE'
+                        order by s.admission_number
+                        limit :limit
+                        """)
+                .param("school", schoolId)
+                .param("limit", limit)
+                .query((rs, n) -> new Row(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("admission_number"),
+                        rs.getString("admission_key"),
+                        rs.getString("full_name"),
+                        rs.getString("class_name"),
+                        rs.getLong("balance_minor")))
+                .list();
+        return withGuardians(schoolId, rows);
+    }
+
+    private List<CandidateStudent> withGuardians(UUID schoolId, List<Row> rows) {
         if (rows.isEmpty()) {
             return List.of();
         }

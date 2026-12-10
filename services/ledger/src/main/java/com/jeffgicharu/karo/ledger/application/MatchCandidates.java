@@ -9,4 +9,7 @@ import java.util.UUID;
 public interface MatchCandidates {
 
     List<CandidateStudent> candidatesFor(UUID schoolId, PaymentClues clues);
+
+    /** A school's active students, in admission-number order, up to the limit. */
+    List<CandidateStudent> everyStudent(UUID schoolId, int limit);
 }
