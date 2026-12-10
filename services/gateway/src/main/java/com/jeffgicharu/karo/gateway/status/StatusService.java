@@ -56,6 +56,7 @@ public class StatusService implements AutoCloseable {
         components.add(new StatusReport.Component("gateway", "API gateway", "up", 0L));
         String database = "unknown";
         String streaming = "unknown";
+        String mpesa = "unknown";
         for (CompletableFuture<Check> future : futures) {
             Check result = future.join();
             components.add(result.component());
@@ -64,10 +65,12 @@ public class StatusService implements AutoCloseable {
             }
             if ("intake".equals(result.component().id())) {
                 streaming = result.dependency("kafka");
+                mpesa = result.optionalDependency("daraja");
             }
         }
         components.add(new StatusReport.Component("database", "Database", database, null));
         components.add(new StatusReport.Component("streaming", "Event streaming", streaming, null));
+        components.add(new StatusReport.Component("mpesa", "M-Pesa connection (sandbox)", mpesa, null));
         return new StatusReport(StatusReport.overall(components), now, List.copyOf(components));
     }
 
@@ -96,6 +99,14 @@ public class StatusService implements AutoCloseable {
     }
 
     private record Check(StatusReport.Component component, Map<String, Object> dependencies) {
+
+        /** UP means up; anything else, including UNKNOWN, is reported as unknown rather than down. */
+        String optionalDependency(String name) {
+            if (dependencies.get(name) instanceof Map<?, ?> dependency) {
+                return "UP".equals(dependency.get("status")) ? "up" : "unknown";
+            }
+            return "unknown";
+        }
 
         String dependency(String name) {
             if (dependencies.get(name) instanceof Map<?, ?> dependency) {

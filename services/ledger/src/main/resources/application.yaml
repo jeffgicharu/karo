@@ -48,7 +48,7 @@ karo:
     jwk-set-uri: ${KARO_JWKS_URL:http://localhost:9100/oauth2/jwks}
   demo:
     school-id: e01a0289-c0aa-4a64-baa3-51eb72aadfec
-    mpesa-short-code: ${KARO_DEMO_MPESA_SHORT_CODE:600980}
+    mpesa-short-code: ${KARO_DEMO_MPESA_SHORT_CODE:600984}
 
 springdoc:
   api-docs:

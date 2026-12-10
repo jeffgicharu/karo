@@ -3,6 +3,7 @@ package com.jeffgicharu.karo.ledger.demo;
 import com.jeffgicharu.karo.ledger.application.SchoolOnboarding;
 import com.jeffgicharu.karo.ledger.application.Schools;
 import com.jeffgicharu.karo.ledger.billing.Billing;
+import com.jeffgicharu.karo.ledger.domain.school.CollectionChannel;
 import com.jeffgicharu.karo.ledger.setup.AcademicTerm;
 import com.jeffgicharu.karo.ledger.setup.FeeItem;
 import com.jeffgicharu.karo.ledger.setup.SchoolClass;
@@ -66,10 +67,13 @@ class DemoSchoolSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         var existing = schools.findIdBySlug(SLUG);
-        if (existing.isPresent() && existing.get().equals(properties.schoolId()) && hasTerm(existing.get())) {
+        if (existing.isPresent()
+                && existing.get().equals(properties.schoolId())
+                && hasTerm(existing.get())
+                && collectsInto(properties.mpesaShortCode())) {
             return;
         }
-        // A demo school from an older seed (different ID, or no fee set-up) is rebuilt from scratch.
+        // A demo school from an older seed (different ID or paybill, or no fee set-up) is rebuilt from scratch.
         reset.reset(SLUG);
         seed();
     }
@@ -88,6 +92,12 @@ class DemoSchoolSeeder implements ApplicationRunner {
 
     private boolean hasTerm(UUID school) {
         return !setup.terms(school).isEmpty();
+    }
+
+    private boolean collectsInto(String paybill) {
+        return schools.findCollectionAccount(CollectionChannel.MPESA_PAYBILL, paybill)
+                .map(account -> account.schoolId().equals(properties.schoolId()))
+                .orElse(false);
     }
 
     private AcademicTerm seedSchool(UUID school) {

@@ -128,6 +128,11 @@ services:
       <<: *database
       KARO_INTAKE_DB_PASSWORD: ${KARO_INTAKE_DB_PASSWORD:?}
       KARO_DARAJA_CALLBACK_TOKEN: ${KARO_DARAJA_CALLBACK_TOKEN:?}
+      KARO_PUBLIC_BASE_URL: https://karo.jeffgicharu.com
+      KARO_DARAJA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
+      KARO_DARAJA_REGISTER_ON_STARTUP: "true"
+      DARAJA_CONSUMER_KEY: ${DARAJA_CONSUMER_KEY:-}
+      DARAJA_CONSUMER_SECRET: ${DARAJA_CONSUMER_SECRET:-}
       JAVA_OPTS: "-Xms128m -Xmx224m -XX:MaxMetaspaceSize=144m"
     mem_limit: 448m
     depends_on:
@@ -143,7 +148,7 @@ services:
       KARO_ISSUER: https://karo.jeffgicharu.com
       KARO_JWKS_URL: http://gateway:8080/oauth2/jwks
       SPRING_PROFILES_ACTIVE: demo
-      KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600980}
+      KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
       JAVA_OPTS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=176m"
     mem_limit: 512m
     depends_on:

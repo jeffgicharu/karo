@@ -58,7 +58,8 @@ class StatusEndpointTest {
                 .andExpect(
                         jsonPath("$.components[?(@.id == 'streaming')].status").value("up"))
                 .andExpect(
-                        jsonPath("$.components[?(@.id == 'database')].status").value("down"));
+                        jsonPath("$.components[?(@.id == 'database')].status").value("down"))
+                .andExpect(jsonPath("$.components[?(@.id == 'mpesa')].status").value("unknown"));
     }
 
     @Test
@@ -76,7 +77,7 @@ class StatusEndpointTest {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/actuator/health", exchange -> {
                 byte[] body = """
-                        {"status":"UP","components":{"db":{"status":"UP"},"kafka":{"status":"UP"}}}
+                        {"status":"UP","components":{"db":{"status":"UP"},"kafka":{"status":"UP"},"daraja":{"status":"UNKNOWN"}}}
                         """.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, body.length);

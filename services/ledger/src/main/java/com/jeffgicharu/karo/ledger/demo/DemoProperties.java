@@ -13,6 +13,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record DemoProperties(UUID schoolId, String mpesaShortCode) {
 
     public DemoProperties {
-        mpesaShortCode = mpesaShortCode != null ? mpesaShortCode : "600980";
+        mpesaShortCode = mpesaShortCode != null ? mpesaShortCode : "600984";
     }
 }

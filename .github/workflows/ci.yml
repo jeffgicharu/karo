@@ -160,7 +160,10 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KARO_DARAJA_CALLBACK_TOKEN: ${{ secrets.KARO_DARAJA_CALLBACK_TOKEN }}
           KARO_JWT_SIGNING_KEY: ${{ secrets.KARO_JWT_SIGNING_KEY }}
-          KARO_DEMO_MPESA_SHORT_CODE: ${{ vars.KARO_DEMO_MPESA_SHORT_CODE }}
+          DARAJA_CONSUMER_KEY: ${{ secrets.DARAJA_CONSUMER_KEY }}
+          DARAJA_CONSUMER_SECRET: ${{ secrets.DARAJA_CONSUMER_SECRET }}
+          # The demo school's paybill is the Daraja sandbox shortcode intake registers its callbacks for.
+          KARO_DEMO_MPESA_SHORT_CODE: ${{ vars.KARO_DARAJA_SHORT_CODE }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
@@ -169,7 +172,8 @@ jobs:
 
           # Secrets travel on stdin, never as arguments. Empty values are left out.
           {
-            for name in GHCR_USER GHCR_TOKEN KARO_DARAJA_CALLBACK_TOKEN KARO_JWT_SIGNING_KEY KARO_DEMO_MPESA_SHORT_CODE; do
+            for name in GHCR_USER GHCR_TOKEN KARO_DARAJA_CALLBACK_TOKEN KARO_JWT_SIGNING_KEY \
+                        DARAJA_CONSUMER_KEY DARAJA_CONSUMER_SECRET KARO_DEMO_MPESA_SHORT_CODE; do
               value=${!name}
               [[ -n $value ]] && printf '%s=%s\n' "$name" "$value"
             done
