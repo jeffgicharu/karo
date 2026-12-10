@@ -10,30 +10,31 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
 
+/** The demo's day of payments, switched on only where it is wanted: the public demo. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(TrafficProperties.class)
+@ConditionalOnBooleanProperty("harambee.traffic.enabled")
 class TrafficConfiguration {
 
-    @Bean
-    PaymentMaker paymentMaker(TrafficProperties properties, Clock clock) {
-        return new PaymentMaker(new SecureRandom(), clock, properties.zone(), properties.paybill());
-    }
+    /** One payment in thirty or so is from someone who is not a parent. */
+    static final double STRANGERS = 0.03;
 
     @Bean
-    IntakeCallbacks intakeCallbacks(RestClient.Builder builder, TrafficProperties properties) {
-        return new IntakeCallbacks(builder, properties);
-    }
-
-    /** The background day of payments runs only where it is switched on: the public demo. */
-    @Bean
-    @ConditionalOnBooleanProperty("harambee.traffic.enabled")
     Traffic traffic(
             TrafficProperties properties,
-            IntakeCallbacks intake,
+            RestClient.Builder http,
             TransactionStore bank,
-            PaymentMaker payments,
             Clock clock,
             MeterRegistry meters) {
-        return new Traffic(properties, intake, bank, payments, new SecureRandom(), clock, meters);
+        var random = new SecureRandom();
+        return new Traffic(
+                properties,
+                new IntakeCallbacks(http, properties),
+                new LedgerBalances(http, properties, clock),
+                bank,
+                new PaymentMaker(random, clock, properties.zone(), properties.paybill(), STRANGERS),
+                random,
+                clock,
+                meters);
     }
 }

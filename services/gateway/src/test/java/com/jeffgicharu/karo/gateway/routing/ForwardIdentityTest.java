@@ -75,6 +75,19 @@ class ForwardIdentityTest {
     }
 
     @Test
+    void neverForwardsAnInternalPathAndAnswersAsIfItDidNotExist() throws Exception {
+        received.clear();
+        Cookie session = signInAsDemoBursar();
+
+        mvc.perform(get("/api/ledger/internal/demo/balances")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ledger/internal/demo/balances").cookie(session)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/ledger/internal/guardians").cookie(session).param("phone", "254700000103"))
+                .andExpect(status().isNotFound());
+
+        assertThat(received).as("nothing reached the ledger").doesNotContainKey("path");
+    }
+
+    @Test
     void publishesTheKeysServicesVerifyTokensWith() throws Exception {
         mvc.perform(get("/oauth2/jwks"))
                 .andExpect(status().isOk())

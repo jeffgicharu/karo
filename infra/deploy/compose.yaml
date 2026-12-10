@@ -160,6 +160,8 @@ services:
       KARO_ANTHROPIC_WORKSPACE_ID: ${KARO_ANTHROPIC_WORKSPACE_ID:-}
       SPRING_PROFILES_ACTIVE: demo
       KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
+      # Balances for the bank simulator's demo traffic, on the private network only.
+      KARO_DEMO_SIMULATOR_FEED: "true"
       # Metaspace measured at 154 MB with GraphQL, PDF and Excel loaded, and about 13 MB more once the AI
       # client is in use.
       JAVA_OPTS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=224m"
@@ -193,10 +195,10 @@ services:
     <<: *service
     image: ghcr.io/jeffgicharu/karo-bank-simulator:${KARO_VERSION:?release tag}
     environment:
-      HARAMBEE_DEMO_DEPOSITS: "true"
       # The demo's daily traffic: families paying by M-Pesa through intake's callback, and bank deposits.
       HARAMBEE_TRAFFIC: "true"
       KARO_INTAKE_URL: http://intake:8080
+      KARO_LEDGER_URL: http://ledger:8080
       KARO_DARAJA_CALLBACK_TOKEN: ${KARO_DARAJA_CALLBACK_TOKEN:?}
       KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
       JAVA_OPTS: "-Xms48m -Xmx128m -XX:MaxMetaspaceSize=112m"

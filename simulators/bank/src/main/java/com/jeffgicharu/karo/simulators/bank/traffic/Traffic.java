@@ -1,13 +1,13 @@
 package com.jeffgicharu.karo.simulators.bank.traffic;
 
-import com.jeffgicharu.karo.demo.DemoFamilies;
 import com.jeffgicharu.karo.demo.DemoPupil;
 import com.jeffgicharu.karo.simulators.bank.TransactionStore;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -17,30 +17,33 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * The demo's day: while the day is open, families pay by M-Pesa at random moments (a few each hour), now and
- * then Safaricom re-sends a confirmation, and a few deposits are made at the bank during branch hours. Nothing
- * here calls Safaricom: payments go straight to intake's callback, the way Safaricom would send them.
+ * The demo's day. While the day is open, families who still owe pay by M-Pesa at random moments, about as often
+ * as a school of this size sees (see {@link DayPlan}); now and then Safaricom re-sends a confirmation; and during
+ * branch hours, the odd deposit is made at the bank. Nothing here calls Safaricom: payments go straight to
+ * intake's callback, the way Safaricom would send them.
  */
 public class Traffic implements SmartLifecycle {
 
     static final String DEMO_ACCOUNT = "0120445566";
+    static final int TICK_SECONDS = 30;
     private static final Logger log = LoggerFactory.getLogger(Traffic.class);
-    private static final int TICK_SECONDS = 30;
 
     private final TrafficProperties properties;
     private final IntakeCallbacks intake;
+    private final LedgerBalances balances;
     private final TransactionStore bank;
     private final PaymentMaker payments;
+    private final DayPlan plan;
     private final RandomGenerator random;
     private final Clock clock;
     private final MeterRegistry meters;
-    private final List<DemoPupil> families = DemoFamilies.pupils();
     private ScheduledExecutorService scheduler;
     private volatile boolean running;
 
     Traffic(
             TrafficProperties properties,
             IntakeCallbacks intake,
+            LedgerBalances balances,
             TransactionStore bank,
             PaymentMaker payments,
             RandomGenerator random,
@@ -48,8 +51,10 @@ public class Traffic implements SmartLifecycle {
             MeterRegistry meters) {
         this.properties = properties;
         this.intake = intake;
+        this.balances = balances;
         this.bank = bank;
         this.payments = payments;
+        this.plan = new DayPlan(properties.paymentsPerDay());
         this.random = random;
         this.clock = clock;
         this.meters = meters;
@@ -61,20 +66,43 @@ public class Traffic implements SmartLifecycle {
         if (now.isBefore(properties.opensAt()) || !now.isBefore(properties.closesAt())) {
             return;
         }
+        LocalDate today = LocalDate.now(clock.withZone(properties.zone()));
         double ticksPerHour = 3600.0 / TICK_SECONDS;
-        if (random.nextDouble() < properties.paymentsPerHour() / ticksPerHour) {
+        double perTick = plan.expected(today)
+                * DayPlan.hourWeight(now)
+                / (DayPlan.weightOfDay(properties.opensAt(), properties.closesAt()) * ticksPerHour);
+        if (random.nextDouble() < perTick) {
             pay();
         }
-        boolean branchOpen = !now.isBefore(LocalTime.of(9, 0)) && now.isBefore(LocalTime.of(16, 0));
-        if (branchOpen && random.nextDouble() < properties.depositsPerDay() / (7 * ticksPerHour)) {
+        boolean branchOpen = !now.isBefore(LocalTime.of(9, 0))
+                && now.isBefore(LocalTime.of(16, 0))
+                && today.getDayOfWeek() != java.time.DayOfWeek.SUNDAY;
+        if (branchOpen && random.nextDouble() < properties.depositsPerWeek() / (6 * 7 * ticksPerHour)) {
             deposit();
         }
     }
 
     void pay() {
-        C2bNotification payment = payments.next();
+        C2bNotification payment;
+        String admission = null;
+        long amount = 0;
+        if (payments.stranger()) {
+            payment = payments.fromStranger();
+        } else {
+            Map<String, Long> owed = balances.current();
+            var pupil = payments.pick(owed);
+            if (pupil.isEmpty()) {
+                return;
+            }
+            admission = pupil.get().admission();
+            amount = payments.amount(owed.get(admission));
+            payment = payments.forFamily(pupil.get(), amount);
+        }
         try {
             intake.send(payment);
+            if (admission != null) {
+                balances.paid(admission, amount);
+            }
             meters.counter("harambee.traffic.payments").increment();
             if (scheduler != null && random.nextInt(100) < 5) {
                 scheduler.schedule(() -> resend(payment), 30 + random.nextInt(60), TimeUnit.SECONDS);
@@ -94,8 +122,13 @@ public class Traffic implements SmartLifecycle {
     }
 
     void deposit() {
-        DemoPupil pupil = families.get(random.nextInt(families.size()));
-        long amount = (50 + random.nextInt(151)) * 10_000L;
+        Map<String, Long> owed = balances.current();
+        var picked = payments.pick(owed);
+        if (picked.isEmpty()) {
+            return;
+        }
+        DemoPupil pupil = picked.get();
+        long amount = payments.amount(owed.get(pupil.admission()));
         // As cashiers write them: the child's name and class, a short admission number, or the full one.
         String narrative = switch (random.nextInt(3)) {
             case 0 ->
@@ -107,6 +140,7 @@ public class Traffic implements SmartLifecycle {
             default -> "CHQ DEP FEES " + pupil.admission();
         };
         bank.deposit(DEMO_ACCOUNT, amount, narrative, null, pupil.guardian().toUpperCase(Locale.ROOT), null);
+        balances.paid(pupil.admission(), amount);
         meters.counter("harambee.traffic.deposits").increment();
     }
 
@@ -127,8 +161,8 @@ public class Traffic implements SmartLifecycle {
                 TimeUnit.SECONDS);
         running = true;
         log.info(
-                "Demo traffic on: about {} M-Pesa payments an hour from {} to {}",
-                properties.paymentsPerHour(),
+                "Demo traffic on: about {} M-Pesa payments on an ordinary day, from {} to {}",
+                properties.paymentsPerDay(),
                 properties.opensAt(),
                 properties.closesAt());
     }

@@ -29,6 +29,9 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * Two filter chains. The first serves the OAuth2 endpoints (keys, tokens for machine clients, discovery).
@@ -60,6 +63,10 @@ class SecurityConfiguration {
         return http.build();
     }
 
+    /** Service-to-service paths: never routed from outside. */
+    static final RequestMatcher INTERNAL =
+            PathPatternRequestMatcher.withDefaults().matcher("/api/*/internal/**");
+
     @Bean
     @Order(2)
     SecurityFilterChain applicationChain(HttpSecurity http, SecurityContextRepository contexts) throws Exception {
@@ -75,8 +82,20 @@ class SecurityConfiguration {
                         .anyRequest()
                         .denyAll())
                 .securityContext(context -> context.securityContextRepository(contexts))
-                .exceptionHandling(
-                        errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // Internal paths answer 404, signed in or not, as if they did not exist. Both entry points are
+                // defaults: setting a main one would switch the per-path defaults off.
+                .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
+                                new HttpStatusEntryPoint(HttpStatus.NOT_FOUND), INTERNAL)
+                        .defaultAuthenticationEntryPointFor(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), AnyRequestMatcher.INSTANCE)
+                        .defaultAccessDeniedHandlerFor(
+                                (request, response, denied) ->
+                                        response.sendError(jakarta.servlet.http.HttpServletResponse.SC_NOT_FOUND),
+                                INTERNAL)
+                        // With a single per-path handler Spring Security would use it everywhere; this keeps 403.
+                        .defaultAccessDeniedHandlerFor(
+                                new org.springframework.security.web.access.AccessDeniedHandlerImpl(),
+                                AnyRequestMatcher.INSTANCE))
                 // The web app reads the XSRF-TOKEN cookie and echoes it in a header on every change.
                 .csrf(csrf -> csrf.spa().ignoringRequestMatchers("/api/intake/c2b/**"))
                 .logout(logout -> logout.logoutUrl("/api/session/logout")

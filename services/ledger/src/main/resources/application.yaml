@@ -56,6 +56,8 @@ karo:
   demo:
     school-id: e01a0289-c0aa-4a64-baa3-51eb72aadfec
     mpesa-short-code: ${KARO_DEMO_MPESA_SHORT_CODE:600984}
+    # Balances for the demo's traffic simulator, on the private network only. Off unless the deployment says so.
+    simulator-feed: ${KARO_DEMO_SIMULATOR_FEED:false}
 
 springdoc:
   api-docs:
@@ -83,3 +85,13 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: demo
+karo:
+  security:
+    # The simulator feed checks its callers itself (see SimulatorFeed); nothing else here is public.
+    public-paths: /internal/demo/balances

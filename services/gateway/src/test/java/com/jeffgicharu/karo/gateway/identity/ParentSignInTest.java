@@ -134,7 +134,7 @@ class ParentSignInTest {
         mvc.perform(get("/api/ledger/internal/guardians")
                         .param("phone", GUARDIAN)
                         .cookie(session))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
     }
 
     private static String answer(String phone, String code) {

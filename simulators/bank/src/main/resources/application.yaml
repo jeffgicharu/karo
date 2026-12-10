@@ -15,6 +15,7 @@ harambee:
   traffic:
     enabled: ${HARAMBEE_TRAFFIC:false}
     intake-url: ${KARO_INTAKE_URL:http://localhost:9110}
+    ledger-url: ${KARO_LEDGER_URL:http://localhost:9120}
     callback-token: ${KARO_DARAJA_CALLBACK_TOKEN:0123456789abcdef0123456789abcdef}
     paybill: ${KARO_DEMO_MPESA_SHORT_CODE:600984}
 
