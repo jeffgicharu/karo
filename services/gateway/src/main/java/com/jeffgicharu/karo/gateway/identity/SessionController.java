@@ -46,6 +46,7 @@ class SessionController {
     private final SignInThrottle throttle;
     private final SecurityContextRepository contexts;
     private final Optional<DemoAccounts> demo;
+    private final ParentSignIn parents;
     private final SecurityContextHolderStrategy holder = SecurityContextHolder.getContextHolderStrategy();
 
     SessionController(
@@ -53,12 +54,14 @@ class SessionController {
             PasswordEncoder passwords,
             SignInThrottle throttle,
             SecurityContextRepository contexts,
-            Optional<DemoAccounts> demo) {
+            Optional<DemoAccounts> demo,
+            ParentSignIn parents) {
         this.staff = staff;
         this.passwords = passwords;
         this.throttle = throttle;
         this.contexts = contexts;
         this.demo = demo;
+        this.parents = parents;
     }
 
     /** Who is signed in. Also issues the CSRF cookie the web app sends back on every change. */
@@ -109,6 +112,48 @@ class SessionController {
                 .orElseGet(() -> ResponseEntity.badRequest().body(Map.of("message", "Unknown demo persona")));
     }
 
+    /** Sends a parent a sign-in code. The answer is the same whether or not the number is registered. */
+    @PostMapping("/otp")
+    ResponseEntity<?> requestCode(@Valid @RequestBody CodeRequest body, HttpServletRequest request) {
+        var phone = ParentSignIn.normalise(body.phone());
+        if (phone.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Enter a Kenyan mobile number, such as 0712 345 678."));
+        }
+        var outcome = parents.requestCode(phone.get(), request.getRemoteAddr(), demo.isPresent());
+        if (outcome.throttled()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("message", "Too many codes requested. Try again in 15 minutes."));
+        }
+        var answer = new java.util.LinkedHashMap<String, Object>();
+        answer.put("message", "If this number belongs to a parent at a school using Karo, a code is on its way.");
+        if (outcome.revealedCode() != null) {
+            // The public demo's SMS only reach the provider's sandbox, so visitors see the code here instead.
+            answer.put("demoCode", outcome.revealedCode());
+        }
+        return ResponseEntity.accepted().body(answer);
+    }
+
+    @PostMapping("/otp/verify")
+    ResponseEntity<?> verifyCode(
+            @Valid @RequestBody CodeAnswer body, HttpServletRequest request, HttpServletResponse response) {
+        var phone = ParentSignIn.normalise(body.phone());
+        var user = phone.flatMap(p -> parents.verify(p, body.code()));
+        if (user.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "That code is wrong or has expired. Ask for a new one."));
+        }
+        signIn(user.get(), request, response);
+        return ResponseEntity.ok(new SessionView(true, user.get(), demo.isPresent()));
+    }
+
+    @org.springframework.web.bind.annotation.ExceptionHandler(ParentSignIn.SignInUnavailableException.class)
+    ResponseEntity<?> signInUnavailable(ParentSignIn.SignInUnavailableException e) {
+        log.warn("Parent sign-in unavailable: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("message", "Sign-in is briefly unavailable. Try again in a minute."));
+    }
+
     private void signIn(KaroUser user, HttpServletRequest request, HttpServletResponse response) {
         // A fresh session ID on sign-in, so a session fixed before sign-in is useless to an attacker.
         if (request.getSession(false) != null) {
@@ -129,6 +174,13 @@ class SessionController {
             @NotBlank @Size(max = 128) String password) {}
 
     record DemoRequest(@NotBlank @Size(max = 32) String persona) {}
+
+    record CodeRequest(@NotBlank @Size(max = 20) String phone) {}
+
+    record CodeAnswer(
+            @NotBlank @Size(max = 20) String phone,
+
+            @NotBlank @jakarta.validation.constraints.Pattern(regexp = "\\d{6}") String code) {}
 
     record SessionView(boolean authenticated, KaroUser user, boolean demo) {}
 }

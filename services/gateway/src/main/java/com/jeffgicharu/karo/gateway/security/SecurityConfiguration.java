@@ -40,7 +40,13 @@ class SecurityConfiguration {
 
     /** Paths that need no session. Payment callbacks carry their own secret, checked by intake. */
     private static final String[] PUBLIC_API = {
-        "/api/status", "/api/session", "/api/session/login", "/api/session/demo", "/api/intake/c2b/**"
+        "/api/status",
+        "/api/session",
+        "/api/session/login",
+        "/api/session/demo",
+        "/api/session/otp",
+        "/api/session/otp/verify",
+        "/api/intake/c2b/**"
     };
 
     @Bean
@@ -59,6 +65,9 @@ class SecurityConfiguration {
     SecurityFilterChain applicationChain(HttpSecurity http, SecurityContextRepository contexts) throws Exception {
         http.authorizeHttpRequests(requests -> requests.requestMatchers("/actuator/**")
                         .permitAll()
+                        // Service-to-service paths are never reachable from outside, signed in or not.
+                        .requestMatchers("/api/*/internal/**")
+                        .denyAll()
                         .requestMatchers(PUBLIC_API)
                         .permitAll()
                         .requestMatchers("/api/**")

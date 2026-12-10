@@ -32,6 +32,24 @@ public class InternalTokens {
         this.clock = clock;
     }
 
+    /** A token for the gateway itself, for its own calls to other services. */
+    public String mintForService() {
+        Instant now = clock.instant();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .id(UUID.randomUUID().toString())
+                .issuer(issuer)
+                .subject("gateway")
+                .audience(List.of(ServiceSecurityProperties.DEFAULT_AUDIENCE))
+                .issuedAt(now)
+                .expiresAt(now.plus(LIFETIME))
+                .claim(KaroJwtConverter.ROLE, com.jeffgicharu.karo.security.Role.SERVICE.name())
+                .claim(KaroJwtConverter.NAME, "Karo gateway")
+                .build();
+        return encoder.encode(JwtEncoderParameters.from(
+                        JwsHeader.with(SignatureAlgorithm.RS256).build(), claims))
+                .getTokenValue();
+    }
+
     public String mint(KaroUser user) {
         Instant now = clock.instant();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()

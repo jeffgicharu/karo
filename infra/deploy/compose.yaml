@@ -154,7 +154,9 @@ services:
     <<: *service
     image: ghcr.io/jeffgicharu/karo-notify:${KARO_VERSION:?release tag}
     environment:
-      JAVA_OPTS: "-Xms64m -Xmx160m -XX:MaxMetaspaceSize=112m"
+      KARO_ISSUER: https://karo.jeffgicharu.com
+      KARO_JWKS_URL: http://gateway:8080/oauth2/jwks
+      JAVA_OPTS: "-Xms64m -Xmx160m -XX:MaxMetaspaceSize=128m"
     mem_limit: 320m
 
   web:

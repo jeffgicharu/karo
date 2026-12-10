@@ -1,6 +1,7 @@
 package com.jeffgicharu.karo.gateway.demo;
 
 import com.jeffgicharu.karo.gateway.identity.KaroUser;
+import com.jeffgicharu.karo.gateway.identity.ParentSignIn;
 import com.jeffgicharu.karo.gateway.identity.StaffUsers;
 import com.jeffgicharu.karo.security.Role;
 import java.security.SecureRandom;
@@ -58,6 +59,10 @@ public class DemoAccounts implements ApplicationRunner {
     }
 
     public Optional<KaroUser> persona(String name) {
+        if ("parent".equals(name)) {
+            // James Mwangi has two children at the demo school; parents have no staff account.
+            return Optional.of(ParentSignIn.parent("254700000103", "James Mwangi"));
+        }
         return Optional.ofNullable(personas.get(name));
     }
 
