@@ -89,8 +89,10 @@ class SecurityConfiguration {
                         .defaultAuthenticationEntryPointFor(
                                 new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), AnyRequestMatcher.INSTANCE)
                         .defaultAccessDeniedHandlerFor(
+                                // setStatus, not sendError: sendError would dispatch to /error, where a
+                                // signed-in caller is refused with 403 and the path's existence shows.
                                 (request, response, denied) ->
-                                        response.sendError(jakarta.servlet.http.HttpServletResponse.SC_NOT_FOUND),
+                                        response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_NOT_FOUND),
                                 INTERNAL)
                         // With a single per-path handler Spring Security would use it everywhere; this keeps 403.
                         .defaultAccessDeniedHandlerFor(
