@@ -1,5 +1,7 @@
 package com.jeffgicharu.karo.ledger.demo;
 
+import com.jeffgicharu.karo.demo.DemoFamilies;
+import com.jeffgicharu.karo.demo.DemoPupil;
 import com.jeffgicharu.karo.events.PaymentChannel;
 import com.jeffgicharu.karo.events.PaymentReceived;
 import com.jeffgicharu.karo.ledger.application.PaymentReception;
@@ -182,27 +184,6 @@ public class DemoHistory {
 
     private record Step(Instant at, KaroPrincipal actor, Runnable work) {}
 
-    /** One family's guardian and child, as the demo knows them. */
-    private record Pupil(
-            String admission,
-            String name,
-            String className,
-            String stream,
-            String guardian,
-            String phone,
-            String relationship,
-            String language,
-            List<String> options) {
-
-        String firstName() {
-            return name.split(" ")[0];
-        }
-
-        int grade() {
-            return Integer.parseInt(className.replace("Grade ", ""));
-        }
-    }
-
     private enum Habit {
         PAYS_EARLY,
         INSTALMENTS,
@@ -218,7 +199,7 @@ public class DemoHistory {
         final LocalDate today;
         final List<Step> steps = new ArrayList<>();
         final Random random = new Random(20_260_831L);
-        final List<Pupil> pupils = pupils();
+        final List<DemoPupil> pupils = DemoFamilies.pupils();
         final Map<String, UUID> termIds = new HashMap<>();
         final List<String> bursaries = List.of("MA-2025-0008", pupils.get(20).admission());
         int payments;
@@ -252,7 +233,7 @@ public class DemoHistory {
             });
             LocalDate enrolled = opening.plusDays(1);
             for (int i = 0; i < pupils.size(); i++) {
-                Pupil pupil = pupils.get(i);
+                DemoPupil pupil = pupils.get(i);
                 step(
                         at(enrolled, 9, 0).plusSeconds(40L * i),
                         GRACE,
@@ -324,7 +305,7 @@ public class DemoHistory {
         void charges(TermDates term) {
             LocalDate trip = term.startsOn().plusDays(36);
             int n = 0;
-            for (Pupil pupil : pupils) {
+            for (DemoPupil pupil : pupils) {
                 if (!pupil.className().equals("Grade 7")) {
                     continue;
                 }
@@ -374,7 +355,7 @@ public class DemoHistory {
          * What a pupil's invoice comes to: the class's tuition, the activity fee and any optional items, less a
          * bursary in the term it was granted.
          */
-        long due(Pupil pupil, long raise) {
+        long due(DemoPupil pupil, long raise) {
             long tuition = (pupil.grade() <= 3 ? 1_650_000 : pupil.grade() <= 6 ? 1_850_000 : 2_100_000) + raise;
             long total = tuition + 150_000;
             if (pupil.options().contains("LUNCH")) total += 600_000;
@@ -383,7 +364,7 @@ public class DemoHistory {
             return total;
         }
 
-        Habit habit(Pupil pupil, int index) {
+        Habit habit(DemoPupil pupil, int index) {
             return switch (pupil.admission()) {
                 case "MA-2022-0219" -> Habit.OVERPAYS;
                 case "MA-2023-0161", "MA-2024-0031", "MA-2024-0032", "MA-2023-0157" -> Habit.INSTALMENTS;
@@ -401,7 +382,7 @@ public class DemoHistory {
         void payTerm(TermDates term) {
             LocalDate from = term.invoicedOn().plusDays(1);
             for (int i = 0; i < pupils.size(); i++) {
-                Pupil pupil = pupils.get(i);
+                DemoPupil pupil = pupils.get(i);
                 if (story(pupil)) {
                     continue;
                 }
@@ -432,17 +413,17 @@ public class DemoHistory {
             }
         }
 
-        boolean story(Pupil pupil) {
+        boolean story(DemoPupil pupil) {
             return List.of("MA-2023-0157", "MA-2024-0031", "MA-2024-0032", "MA-2023-0161")
                     .contains(pupil.admission());
         }
 
         /** The stories that show the review queue at work. */
         void stories(TermDates term) {
-            Pupil brian = pupil("MA-2023-0157");
-            Pupil faith = pupil("MA-2024-0031");
-            Pupil kevin = pupil("MA-2024-0032");
-            Pupil wycliffe = pupil("MA-2023-0161");
+            DemoPupil brian = pupil("MA-2023-0157");
+            DemoPupil faith = pupil("MA-2024-0031");
+            DemoPupil kevin = pupil("MA-2024-0032");
+            DemoPupil wycliffe = pupil("MA-2023-0161");
 
             // A mistyped admission number, matched by hand the next morning.
             pay(brian, round(due(brian, 0) / 2), at(term.invoicedOn().plusDays(4), 7, 40));
@@ -532,7 +513,7 @@ public class DemoHistory {
             }
             long span = Math.max(1, last.toEpochDay() - from.toEpochDay());
             for (int i = 0; i < pupils.size(); i++) {
-                Pupil pupil = pupils.get(i);
+                DemoPupil pupil = pupils.get(i);
                 if (Math.floorMod(i * 29 + 5, 10) < 4) {
                     long owed = due(pupil, 100_000);
                     long amount = random.nextInt(3) == 0 ? owed : round(owed * (30 + random.nextInt(40)) / 100);
@@ -559,7 +540,7 @@ public class DemoHistory {
 
         // ---------- Payments ----------
 
-        void pay(Pupil pupil, long amount, Instant when) {
+        void pay(DemoPupil pupil, long amount, Instant when) {
             double roll = random.nextDouble();
             if (roll < 0.74) {
                 payAs(pupil, amount, when, pupil.admission(), PaymentChannel.MPESA_C2B);
@@ -584,19 +565,30 @@ public class DemoHistory {
                         "Reference \"" + pupil.firstName().toLowerCase(Locale.ROOT) + " fees\" from " + pupil.guardian()
                                 + "'s phone");
             } else {
-                receive(
-                        when,
-                        PaymentChannel.BANK_FILE,
+                // A deposit at the branch, collected from the statement feed: the depositor's name and what the
+                // cashier wrote. Most are placed by the rules; Peter places the rest the next working morning.
+                LocalDate banked = LocalDate.ofInstant(when, NAIROBI);
+                UUID id = receive(
+                        banked.atTime(12, 0).atZone(NAIROBI).toInstant(),
+                        PaymentChannel.BANK_FEED,
                         DemoSchoolSeeder.DEMO_BANK_ACCOUNT,
                         null,
                         amount,
+                        pupil.guardian().toUpperCase(Locale.ROOT),
                         null,
-                        null,
-                        "CASH DEPOSIT " + pupil.guardian().toUpperCase(Locale.ROOT) + " " + pupil.admission());
+                        random.nextBoolean()
+                                ? "CASH DEP " + pupil.name().toUpperCase(Locale.ROOT) + " "
+                                        + pupil.className().toUpperCase(Locale.ROOT)
+                                : "CHQ DEP FEES " + pupil.admission());
+                decide(
+                        at(nextWorkingDay(banked), 9, 30).plusSeconds(60L * (sequence % 50)),
+                        id,
+                        pupil,
+                        "Bank deposit by " + pupil.guardian() + " for " + pupil.firstName());
             }
         }
 
-        UUID payAs(Pupil pupil, long amount, Instant when, String reference, PaymentChannel channel) {
+        UUID payAs(DemoPupil pupil, long amount, Instant when, String reference, PaymentChannel channel) {
             return receive(
                     when,
                     channel,
@@ -634,7 +626,7 @@ public class DemoHistory {
         }
 
         /** Peter places a payment the rules left in the queue; nothing happens if they placed it after all. */
-        UUID decide(Instant when, UUID paymentId, Pupil pupil, String reason) {
+        UUID decide(Instant when, UUID paymentId, DemoPupil pupil, String reason) {
             UUID allocation = UUID.nameUUIDFromBytes(("demo-decision-" + paymentId).getBytes(StandardCharsets.UTF_8));
             step(when, PETER, () -> {
                 long left = jdbc.sql("select unallocated_minor from payment where id = :id and status = 'UNMATCHED'")
@@ -708,7 +700,7 @@ public class DemoHistory {
                     .single();
         }
 
-        Pupil pupil(String admission) {
+        DemoPupil pupil(String admission) {
             return pupils.stream()
                     .filter(p -> p.admission().equals(admission))
                     .findFirst()
@@ -725,7 +717,7 @@ public class DemoHistory {
             return out.toString();
         }
 
-        Enrolment enrolment(Pupil pupil) {
+        Enrolment enrolment(DemoPupil pupil) {
             return new Enrolment(
                     pupil.admission(),
                     pupil.name(),
@@ -743,150 +735,5 @@ public class DemoHistory {
             next = next.plusDays(1);
         }
         return next;
-    }
-
-    /** The demo's 48 families: the eight the documentation follows, and forty more. */
-    static List<Pupil> pupils() {
-        List<Pupil> pupils = new ArrayList<>(List.of(
-                new Pupil(
-                        "MA-2023-0142",
-                        "Achieng Otieno",
-                        "Grade 7",
-                        "East",
-                        "Grace Otieno",
-                        "0700000101",
-                        "Mother",
-                        "en",
-                        List.of("LUNCH")),
-                new Pupil(
-                        "MA-2023-0157",
-                        "Brian Kiprotich",
-                        "Grade 7",
-                        "East",
-                        "Mary Kiprotich",
-                        "0700000102",
-                        "Mother",
-                        "en",
-                        List.of()),
-                new Pupil(
-                        "MA-2024-0031",
-                        "Faith Wanjiru Mwangi",
-                        "Grade 6",
-                        "West",
-                        "James Mwangi",
-                        "0700000103",
-                        "Father",
-                        "en",
-                        List.of("TRANSPORT")),
-                new Pupil(
-                        "MA-2024-0032",
-                        "Kevin Mwangi",
-                        "Grade 4",
-                        "North",
-                        "James Mwangi",
-                        "0700000103",
-                        "Father",
-                        "en",
-                        List.of("TRANSPORT")),
-                new Pupil(
-                        "MA-2022-0219",
-                        "Halima Abdi",
-                        "Grade 8",
-                        "East",
-                        "Amina Abdi",
-                        "0700000104",
-                        "Mother",
-                        "sw",
-                        List.of("LUNCH")),
-                new Pupil(
-                        "MA-2025-0008",
-                        "Joy Chebet",
-                        "Grade 1",
-                        "South",
-                        "Daniel Chebet",
-                        "0700000105",
-                        "Father",
-                        "en",
-                        List.of("TRANSPORT", "LUNCH")),
-                new Pupil(
-                        "MA-2023-0161",
-                        "Wycliffe Ouma",
-                        "Grade 7",
-                        "East",
-                        "Rose Ouma",
-                        "0700000106",
-                        "Mother",
-                        "sw",
-                        List.of()),
-                new Pupil(
-                        "MA-2024-0047",
-                        "Natasha Njeri",
-                        "Grade 6",
-                        "West",
-                        "Peter Njoroge",
-                        "0700000107",
-                        "Father",
-                        "en",
-                        List.of("LUNCH"))));
-        String[] first = {
-            "Amani", "Baraka", "Chepkoech", "Daudi", "Esther", "Fatuma", "Gideon", "Hellen", "Imani", "Jabari", "Kamau",
-            "Lilian", "Mercy", "Nekesa", "Omondi", "Pendo", "Rehema", "Salim", "Tabitha", "Wanjiku", "Yusuf", "Zawadi",
-            "Akinyi", "Brian", "Cynthia", "Dennis", "Eunice", "Felix", "Grace", "Hassan", "Ivy", "Joseph", "Kendi",
-            "Lucy", "Moses", "Njeri", "Otieno", "Purity", "Ruth", "Stephen"
-        };
-        String[] family = {
-            "Mutua", "Wekesa", "Kiprono", "Odhiambo", "Kariuki", "Hassan", "Njoroge", "Chelangat", "Mwende", "Ochieng",
-            "Kimani", "Wambui", "Barasa", "Rotich", "Achieng", "Maina", "Juma", "Gathoni", "Kosgei", "Mwangi"
-        };
-        String[][] classes = {
-            {"Grade 1", "South"},
-            {"Grade 3", "North"},
-            {"Grade 4", "North"},
-            {"Grade 6", "West"},
-            {"Grade 7", "East"},
-            {"Grade 8", "East"}
-        };
-        var random = new Random(48);
-        for (int i = 0; i < 40; i++) {
-            String surname = family[i % family.length];
-            String name = first[i] + " " + surname;
-            String[] schoolClass = classes[i % classes.length];
-            int grade = Integer.parseInt(schoolClass[0].replace("Grade ", ""));
-            String admission = "MA-" + (2026 - grade + 1) + "-" + String.format("%04d", 201 + i * 3);
-            boolean mother = random.nextBoolean();
-            String guardianFirst = mother
-                    ? new String[] {"Jane", "Sarah", "Mary", "Agnes", "Beatrice", "Catherine"}[i % 6]
-                    : new String[] {"John", "Samuel", "Peter", "Joseph", "David", "Michael"}[i % 6];
-            List<String> options = new ArrayList<>();
-            if (random.nextInt(10) < 3) options.add("LUNCH");
-            if (random.nextInt(10) < 3) options.add("TRANSPORT");
-            String language = random.nextInt(10) < 3 ? "sw" : "en";
-            if (i >= 20 && i < 26) {
-                // Six families with two children here: the younger sibling shares the older one's guardian.
-                Pupil sibling = pupils.get(8 + i - 20);
-                pupils.add(new Pupil(
-                        admission,
-                        first[i] + " " + family[(i - 20) % family.length],
-                        schoolClass[0],
-                        schoolClass[1],
-                        sibling.guardian(),
-                        sibling.phone(),
-                        sibling.relationship(),
-                        sibling.language(),
-                        options));
-                continue;
-            }
-            pupils.add(new Pupil(
-                    admission,
-                    name,
-                    schoolClass[0],
-                    schoolClass[1],
-                    guardianFirst + " " + surname,
-                    "07000002" + String.format("%02d", i),
-                    mother ? "Mother" : "Father",
-                    language,
-                    options));
-        }
-        return pupils;
     }
 }

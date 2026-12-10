@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.pdfbox)
     implementation(libs.fastexcel)
     implementation(libs.boot.starter.graphql)
+    implementation(project(":libs:demo-school"))
     runtimeOnly(libs.postgresql)
 
     testImplementation(project(":libs:testing"))

@@ -21,6 +21,7 @@ dependencyResolutionManagement {
 }
 
 include(
+    "libs:demo-school",
     "libs:events",
     "libs:messaging",
     "libs:service-security",
