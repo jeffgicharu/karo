@@ -1,5 +1,7 @@
 package com.jeffgicharu.karo.ledger.application;
 
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import com.jeffgicharu.karo.ledger.billing.DocumentNumbers;
 import com.jeffgicharu.karo.ledger.domain.accounting.ChartOfAccounts;
 import com.jeffgicharu.karo.ledger.domain.accounting.EntryType;
@@ -30,6 +32,7 @@ public class PaymentAllocator {
     private final Journal journal;
     private final DocumentNumbers numbers;
     private final AccountEvents events;
+    private final AuditTrail audit;
 
     public PaymentAllocator(
             Payments payments,
@@ -37,13 +40,15 @@ public class PaymentAllocator {
             LedgerAccounts accounts,
             Journal journal,
             DocumentNumbers numbers,
-            AccountEvents events) {
+            AccountEvents events,
+            AuditTrail audit) {
         this.payments = payments;
         this.students = students;
         this.accounts = accounts;
         this.journal = journal;
         this.numbers = numbers;
         this.events = events;
+        this.audit = audit;
     }
 
     /**
@@ -78,6 +83,7 @@ public class PaymentAllocator {
                         PostingLine.credit(student.receivableAccountId(), request.amountMinor()))));
 
         UUID allocationId = UUID.randomUUID();
+        String receiptNumber = numbers.next(request.schoolId(), RECEIPT_PREFIX);
         payments.recordAllocation(new Payments.Allocation(
                 allocationId,
                 request.schoolId(),
@@ -89,8 +95,21 @@ public class PaymentAllocator {
                 request.reason(),
                 request.decidedBy(),
                 entryId,
-                numbers.next(request.schoolId(), RECEIPT_PREFIX)));
+                receiptNumber));
         events.paymentAllocated(request.schoolId(), allocationId);
+        audit.record(
+                request.schoolId(),
+                AuditAction.PAYMENT_ALLOCATED,
+                "PAYMENT",
+                payment.id(),
+                AuditTrail.kes(request.amountMinor()) + " of payment " + payment.externalReference() + " applied to "
+                        + student.fullName() + " (" + student.admissionNumber() + "), receipt " + receiptNumber,
+                java.util.Map.of(
+                        "allocationId", allocationId,
+                        "studentId", student.id(),
+                        "method", request.method().name(),
+                        "reason", request.reason()),
+                request.decidedBy());
         return allocationId;
     }
 

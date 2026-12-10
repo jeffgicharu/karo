@@ -6,6 +6,8 @@ import com.jeffgicharu.karo.ledger.application.Journal;
 import com.jeffgicharu.karo.ledger.application.LedgerAccounts;
 import com.jeffgicharu.karo.ledger.application.PaymentAllocator;
 import com.jeffgicharu.karo.ledger.application.Students;
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import com.jeffgicharu.karo.ledger.domain.accounting.ChartOfAccounts;
 import com.jeffgicharu.karo.ledger.domain.accounting.EntryType;
 import com.jeffgicharu.karo.ledger.domain.accounting.JournalEntryDraft;
@@ -39,6 +41,7 @@ public class ReviewQueue {
     private final Journal journal;
     private final JsonMapper json;
     private final AccountEvents events;
+    private final AuditTrail audit;
 
     public ReviewQueue(
             JdbcClient jdbc,
@@ -48,7 +51,8 @@ public class ReviewQueue {
             LedgerAccounts accounts,
             Journal journal,
             JsonMapper json,
-            AccountEvents events) {
+            AccountEvents events,
+            AuditTrail audit) {
         this.jdbc = jdbc;
         this.suggestions = suggestions;
         this.allocator = allocator;
@@ -57,6 +61,7 @@ public class ReviewQueue {
         this.journal = journal;
         this.json = json;
         this.events = events;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -187,6 +192,19 @@ public class ReviewQueue {
             throw new AllocationRejectedException("Only a payment with money left to apply can be flagged for refund");
         }
         decide(schoolId, paymentId, "REFUND_REQUESTED", reason, decidedBy, null);
+        var payment = jdbc.sql("select external_reference, unallocated_minor from payment where id = :id")
+                .param("id", paymentId)
+                .query((rs, n) -> AuditTrail.kes(rs.getLong("unallocated_minor")) + " of payment "
+                        + rs.getString("external_reference"))
+                .single();
+        audit.record(
+                schoolId,
+                AuditAction.REFUND_REQUESTED,
+                "PAYMENT",
+                paymentId,
+                "Refund requested for " + payment + ": " + reason,
+                null,
+                decidedBy);
     }
 
     @Transactional
@@ -195,6 +213,18 @@ public class ReviewQueue {
             throw new NotFoundException("Suggestion");
         }
         decide(schoolId, paymentId, "SUGGESTION_DISMISSED", reason, decidedBy, Map.of("suggestionId", suggestionId));
+        String reference = jdbc.sql("select external_reference from payment where id = :id")
+                .param("id", paymentId)
+                .query(String.class)
+                .single();
+        audit.record(
+                schoolId,
+                AuditAction.SUGGESTION_DISMISSED,
+                "PAYMENT",
+                paymentId,
+                "Suggestion for payment " + reference + " dismissed: " + reason,
+                Map.of("suggestionId", suggestionId),
+                decidedBy);
     }
 
     /**
@@ -256,6 +286,15 @@ public class ReviewQueue {
                 decidedBy,
                 Map.of("allocationId", allocationId, "reverses", original));
         events.allocationReversed(schoolId, allocationId);
+        audit.record(
+                schoolId,
+                AuditAction.ALLOCATION_REVERSED,
+                "PAYMENT",
+                paymentId,
+                AuditTrail.kes(amount) + " taken back from " + student.fullName() + " (" + student.admissionNumber()
+                        + "): " + reason,
+                Map.of("allocationId", allocationId),
+                decidedBy);
     }
 
     private void decide(

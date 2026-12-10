@@ -21,6 +21,7 @@ class DemoReset {
 
     /** Child tables first. Each statement is limited to the demo school's rows. */
     private static final List<String> DELETES = List.of(
+            "delete from audit_event where school_id = :school",
             "delete from ai_call where school_id = :school",
             "delete from payment_suggestion where school_id = :school",
             "delete from payment_decision where school_id = :school",

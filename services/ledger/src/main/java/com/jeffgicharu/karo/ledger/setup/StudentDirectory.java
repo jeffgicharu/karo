@@ -1,6 +1,8 @@
 package com.jeffgicharu.karo.ledger.setup;
 
 import com.jeffgicharu.karo.ledger.application.StudentRegistration;
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -19,13 +21,16 @@ public class StudentDirectory {
     private final SchoolSetup setup;
     private final StudentRegistration registration;
     private final JdbcClient jdbc;
+    private final AuditTrail audit;
 
     public StudentDirectory(
             StudentProfiles students,
             Guardians guardians,
             SchoolSetup setup,
             StudentRegistration registration,
-            JdbcClient jdbc) {
+            JdbcClient jdbc,
+            AuditTrail audit) {
+        this.audit = audit;
         this.students = students;
         this.guardians = guardians;
         this.setup = setup;
@@ -65,6 +70,15 @@ public class StudentDirectory {
             primary = false;
         }
         setOptionalItems(schoolId, studentId, enrolment.optionalItemCodes());
+        audit.record(
+                schoolId,
+                created ? AuditAction.STUDENT_ENROLLED : AuditAction.STUDENT_UPDATED,
+                "STUDENT",
+                studentId,
+                (created ? "Enrolled " : "Updated ") + enrolment.fullName().trim() + " ("
+                        + enrolment.admissionNumber().trim() + ")",
+                null,
+                null);
         return created;
     }
 

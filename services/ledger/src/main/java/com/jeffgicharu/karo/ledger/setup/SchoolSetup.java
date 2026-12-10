@@ -1,5 +1,7 @@
 package com.jeffgicharu.karo.ledger.setup;
 
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -17,7 +19,15 @@ public class SchoolSetup {
     private final FeeItems feeItems;
     private final FeeStructures feeStructures;
 
-    public SchoolSetup(SchoolClasses classes, AcademicTerms terms, FeeItems feeItems, FeeStructures feeStructures) {
+    private final AuditTrail audit;
+
+    public SchoolSetup(
+            SchoolClasses classes,
+            AcademicTerms terms,
+            FeeItems feeItems,
+            FeeStructures feeStructures,
+            AuditTrail audit) {
+        this.audit = audit;
         this.classes = classes;
         this.terms = terms;
         this.feeItems = feeItems;
@@ -54,7 +64,16 @@ public class SchoolSetup {
 
     @Transactional
     public AcademicTerm createTerm(UUID schoolId, String name, LocalDate startsOn, LocalDate endsOn) {
-        return terms.save(new AcademicTerm(schoolId, name, startsOn, endsOn));
+        AcademicTerm term = terms.save(new AcademicTerm(schoolId, name, startsOn, endsOn));
+        audit.record(
+                schoolId,
+                AuditAction.TERM_CREATED,
+                "TERM",
+                term.id(),
+                "Term " + term.name() + " created, " + startsOn + " to " + endsOn,
+                null,
+                null);
+        return term;
     }
 
     @Transactional(readOnly = true)
@@ -97,6 +116,19 @@ public class SchoolSetup {
                 .findBySchoolIdAndTermIdAndClassId(schoolId, termId, classId)
                 .orElseGet(() -> new FeeStructure(schoolId, termId, classId));
         structure.setAmounts(amounts);
-        return feeStructures.save(structure);
+        FeeStructure saved = feeStructures.save(structure);
+        long total = amounts.values().stream().mapToLong(Long::longValue).sum();
+        audit.record(
+                schoolId,
+                AuditAction.FEE_STRUCTURE_SET,
+                "TERM",
+                termId,
+                "Fees for " + schoolClass(schoolId, classId).displayName() + " in "
+                        + term(schoolId, termId).name()
+                        + " set at " + AuditTrail.kes(total) + " across " + amounts.size()
+                        + (amounts.size() == 1 ? " item" : " items"),
+                java.util.Map.of("classId", classId),
+                null);
+        return saved;
     }
 }

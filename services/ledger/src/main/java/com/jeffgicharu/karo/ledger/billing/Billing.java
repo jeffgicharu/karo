@@ -3,6 +3,8 @@ package com.jeffgicharu.karo.ledger.billing;
 import com.jeffgicharu.karo.ledger.application.Journal;
 import com.jeffgicharu.karo.ledger.application.LedgerAccounts;
 import com.jeffgicharu.karo.ledger.application.Students;
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import com.jeffgicharu.karo.ledger.domain.accounting.ChartOfAccounts;
 import com.jeffgicharu.karo.ledger.domain.accounting.EntryType;
 import com.jeffgicharu.karo.ledger.domain.accounting.JournalEntryDraft;
@@ -45,6 +47,7 @@ public class Billing {
     private final DocumentNumbers numbers;
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
+    private final AuditTrail audit;
 
     public Billing(
             SchoolSetup setup,
@@ -53,7 +56,9 @@ public class Billing {
             Journal journal,
             DocumentNumbers numbers,
             JdbcClient jdbc,
-            TransactionTemplate transactions) {
+            TransactionTemplate transactions,
+            AuditTrail audit) {
+        this.audit = audit;
         this.setup = setup;
         this.students = students;
         this.accounts = accounts;
@@ -100,6 +105,13 @@ public class Billing {
             }
         }
         log.info("Issued {} term invoices for {} ({} skipped)", issued, term.name(), skipped);
+        if (issued > 0) {
+            String summary = issued + (issued == 1 ? " invoice" : " invoices") + " for " + term.name() + ", "
+                    + AuditTrail.kes(totalMinor) + " in total"
+                    + (skipped > 0 ? " (" + skipped + " already invoiced)" : "");
+            transactions.executeWithoutResult(status ->
+                    audit.record(schoolId, AuditAction.INVOICES_ISSUED, "TERM", termId, summary, null, issuedBy));
+        }
         return new InvoiceRun(issued, skipped, totalMinor);
     }
 
@@ -137,7 +149,7 @@ public class Billing {
             throw new SetupRuleException("A charge must be positive");
         }
         Student student = students.findById(schoolId, studentId).orElseThrow(() -> new NotFoundException("Student"));
-        return issue(
+        long charged = issue(
                 schoolId,
                 student,
                 null,
@@ -145,6 +157,16 @@ public class Billing {
                 description,
                 List.of(new InvoiceLine(null, description, amountMinor)),
                 issuedBy);
+        audit.record(
+                schoolId,
+                AuditAction.CHARGE_ADDED,
+                "STUDENT",
+                studentId,
+                AuditTrail.kes(amountMinor) + " charged to " + student.fullName() + " (" + student.admissionNumber()
+                        + "): " + description,
+                null,
+                issuedBy);
+        return charged;
     }
 
     /** A bursary, discount or waiver: reduces what the student owes. */
@@ -192,6 +214,15 @@ public class Billing {
                 .param("grantedBy", grantedBy)
                 .param("entryId", entryId)
                 .update();
+        audit.record(
+                schoolId,
+                AuditAction.CREDIT_GRANTED,
+                "STUDENT",
+                studentId,
+                kind.label() + " of " + AuditTrail.kes(amountMinor) + " for " + student.fullName() + " ("
+                        + student.admissionNumber() + "): " + description,
+                java.util.Map.of("creditId", creditId),
+                grantedBy);
         return creditId;
     }
 

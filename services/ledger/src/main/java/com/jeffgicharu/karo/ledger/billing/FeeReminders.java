@@ -1,6 +1,8 @@
 package com.jeffgicharu.karo.ledger.billing;
 
 import com.jeffgicharu.karo.ledger.application.AccountEvents;
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import com.jeffgicharu.karo.ledger.setup.SetupRuleException;
 import java.time.Clock;
 import java.time.Duration;
@@ -24,11 +26,13 @@ public class FeeReminders {
     private final JdbcClient jdbc;
     private final AccountEvents events;
     private final Clock clock;
+    private final AuditTrail audit;
 
-    public FeeReminders(JdbcClient jdbc, AccountEvents events, Clock clock) {
+    public FeeReminders(JdbcClient jdbc, AccountEvents events, Clock clock, AuditTrail audit) {
         this.jdbc = jdbc;
         this.events = events;
         this.clock = clock;
+        this.audit = audit;
     }
 
     /**
@@ -79,6 +83,15 @@ public class FeeReminders {
                 .param("at", java.sql.Timestamp.from(now))
                 .update();
         students.forEach(student -> events.feeReminderRequested(schoolId, runId, student));
+        audit.record(
+                schoolId,
+                AuditAction.REMINDERS_REQUESTED,
+                "REMINDER_RUN",
+                runId,
+                "Reminders to the families of " + students.size() + (students.size() == 1 ? " student" : " students")
+                        + " owing at least " + AuditTrail.kes(minimumBalanceMinor),
+                null,
+                requestedBy);
         return new ReminderRun(runId, students.size(), now);
     }
 

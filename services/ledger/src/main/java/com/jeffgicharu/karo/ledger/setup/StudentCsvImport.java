@@ -1,5 +1,7 @@
 package com.jeffgicharu.karo.ledger.setup;
 
+import com.jeffgicharu.karo.ledger.audit.AuditAction;
+import com.jeffgicharu.karo.ledger.audit.AuditTrail;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
@@ -33,10 +35,12 @@ public class StudentCsvImport {
 
     private final StudentDirectory directory;
     private final TransactionTemplate transactions;
+    private final AuditTrail audit;
 
-    public StudentCsvImport(StudentDirectory directory, TransactionTemplate transactions) {
+    public StudentCsvImport(StudentDirectory directory, TransactionTemplate transactions, AuditTrail audit) {
         this.directory = directory;
         this.transactions = transactions;
+        this.audit = audit;
     }
 
     public ImportReport importStudents(UUID schoolId, Reader csv) throws IOException {
@@ -77,6 +81,20 @@ public class StudentCsvImport {
                     errors.add(new RowError(row, "Could not save this row; check for duplicates"));
                 }
             }
+        }
+        int added = created;
+        int changed = updated;
+        int failed = errors.size();
+        if (added + changed + failed > 0) {
+            transactions.executeWithoutResult(status -> audit.record(
+                    schoolId,
+                    AuditAction.STUDENTS_IMPORTED,
+                    "SCHOOL",
+                    schoolId,
+                    "Student list imported: " + added + " new, " + changed + " updated, " + failed
+                            + (failed == 1 ? " row" : " rows") + " with problems",
+                    null,
+                    null));
         }
         return new ImportReport(created, updated, List.copyOf(errors));
     }
