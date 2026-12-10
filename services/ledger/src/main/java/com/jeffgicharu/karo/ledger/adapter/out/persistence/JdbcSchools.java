@@ -58,6 +58,21 @@ class JdbcSchools implements Schools {
     }
 
     @Override
+    public java.util.List<AccountView> collectionAccounts(UUID schoolId) {
+        return jdbc.sql("""
+                        select id, channel, account_number, label from collection_account
+                        where school_id = :school order by created_at
+                        """)
+                .param("school", schoolId)
+                .query((rs, n) -> new AccountView(
+                        rs.getObject("id", UUID.class),
+                        CollectionChannel.valueOf(rs.getString("channel")),
+                        rs.getString("account_number"),
+                        rs.getString("label")))
+                .list();
+    }
+
+    @Override
     public Optional<CollectionAccount> findCollectionAccount(CollectionChannel channel, String accountNumber) {
         return jdbc.sql("""
                         select id, school_id, channel, account_number from collection_account

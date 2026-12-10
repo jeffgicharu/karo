@@ -150,6 +150,28 @@ class SchoolBillingFlowTest {
     }
 
     @Test
+    void letsSchoolAdminsAddTheAccountsTheSchoolCollectsInto() throws Exception {
+        String number = "0120" + (int) (Math.random() * 1_000_000);
+
+        mvc.perform(postJson("/collection-accounts", bursar, """
+                        {"channel": "BANK_ACCOUNT", "accountNumber": "%s", "label": "Harambee Bank"}""".formatted(number)))
+                .andExpect(status().isForbidden());
+        mvc.perform(postJson("/collection-accounts", admin, """
+                        {"channel": "BANK_ACCOUNT", "accountNumber": "%s", "label": "Harambee Bank"}""".formatted(number)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.label").value("Harambee Bank " + number));
+        mvc.perform(get("/collection-accounts").header("Authorization", bursar))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].channel").value("BANK_ACCOUNT"))
+                .andExpect(jsonPath("$[0].accountNumber").value(number));
+
+        UUID otherSchool = onboarding.createSchool("Rival School", "rival-" + UUID.randomUUID());
+        mvc.perform(postJson("/collection-accounts", TestTokens.schoolAdmin(otherSchool), """
+                        {"channel": "BANK_ACCOUNT", "accountNumber": "%s"}""".formatted(number)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void refusesPeopleWhoAreNotSchoolStaff() throws Exception {
         mvc.perform(get("/students").header("Authorization", TestTokens.parent("254712345678")))
                 .andExpect(status().isForbidden());

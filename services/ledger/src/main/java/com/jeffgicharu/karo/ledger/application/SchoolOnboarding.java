@@ -38,7 +38,9 @@ public class SchoolOnboarding {
 
     @Transactional
     public UUID addBankAccount(UUID schoolId, String accountNumber, String bankName) {
-        return schools.addCollectionAccount(
-                schoolId, CollectionChannel.BANK_ACCOUNT, accountNumber, bankName + " " + accountNumber);
+        String label = bankName == null || bankName.isBlank()
+                ? "Bank account " + accountNumber
+                : bankName.trim() + " " + accountNumber;
+        return schools.addCollectionAccount(schoolId, CollectionChannel.BANK_ACCOUNT, accountNumber, label);
     }
 }

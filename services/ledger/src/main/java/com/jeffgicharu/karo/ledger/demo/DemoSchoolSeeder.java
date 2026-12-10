@@ -34,6 +34,9 @@ class DemoSchoolSeeder implements ApplicationRunner {
 
     static final String SLUG = "mwangaza-academy";
 
+    /** At the simulated legacy bank; see simulators/bank. */
+    static final String DEMO_BANK_ACCOUNT = "0120445566";
+
     private static final Logger log = LoggerFactory.getLogger(DemoSchoolSeeder.class);
 
     private final Schools schools;
@@ -104,6 +107,7 @@ class DemoSchoolSeeder implements ApplicationRunner {
         onboarding.createSchool(school, "Mwangaza Academy", SLUG);
         schools.markDemo(school);
         onboarding.addPaybill(school, properties.mpesaShortCode());
+        onboarding.addBankAccount(school, DEMO_BANK_ACCOUNT, "Harambee Bank");
         AcademicTerm term = setup.createTerm(school, "Term 1 2027", LocalDate.of(2027, 1, 5), LocalDate.of(2027, 4, 2));
         FeeItem tuition = setup.createFeeItem(school, "TUITION", "Tuition", false);
         FeeItem activity = setup.createFeeItem(school, "ACTIVITY", "Activity fee", false);

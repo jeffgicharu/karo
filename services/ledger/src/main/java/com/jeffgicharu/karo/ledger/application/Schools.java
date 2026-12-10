@@ -17,6 +17,11 @@ public interface Schools {
 
     UUID addCollectionAccount(UUID schoolId, CollectionChannel channel, String accountNumber, String label);
 
+    /** The school's paybills and bank accounts, oldest first. */
+    java.util.List<AccountView> collectionAccounts(UUID schoolId);
+
+    record AccountView(UUID id, CollectionChannel channel, String accountNumber, String label) {}
+
     /** The school account a payment was made into, if any school has registered it. */
     Optional<CollectionAccount> findCollectionAccount(CollectionChannel channel, String accountNumber);
 }
