@@ -193,7 +193,94 @@ Two layers:
 
 ---
 
-## 7. Why each big decision was made
+## 7. Signing in, and how services know who is calling
+
+### Staff
+
+1. The web app calls `POST /api/session/login` with email and password
+   (`services/gateway/.../identity/SessionController.java`).
+2. The gateway checks the password against a bcrypt hash. It compares against a dummy hash when the email is
+   unknown, so both cases take the same time and give the same message.
+3. On success it creates a session, stored in **Redis**, and sends back an `HttpOnly`, `Secure`,
+   `SameSite=Lax` cookie. JavaScript can never read it, and no token ever reaches the browser.
+4. `SignInThrottle` counts failures per account and per address in Redis. After 5 failures the account is
+   locked for 15 minutes, even with the right password.
+
+### Parents
+
+1. `POST /api/session/otp` with a phone number. `ParentSignIn` asks the ledger whether the number belongs to
+   a guardian; the call uses the gateway's own service token.
+2. If it does, a 6-digit code is generated, stored in Redis as a hash for 5 minutes, and sent by SMS through
+   notify.
+3. **The answer is the same whether or not the number is registered**, so nobody can use the form to find
+   out whose number is on file.
+4. `POST /api/session/otp/verify` checks the code. There are 5 guesses per code and 3 codes per number per
+   15 minutes. A correct code works once.
+
+### Every forwarded request
+
+`routing/ForwardIdentity.java` runs on each request the gateway forwards:
+
+- it removes the cookie and any `Authorization` header the browser sent;
+- it adds a fresh JWT, signed by the gateway, valid for 5 minutes, naming the user, role, school (for
+  staff) or verified phone (for parents).
+
+Each service validates that token itself (`libs/service-security`), checking signature, issuer, audience
+and expiry, then checks roles with `@PreAuthorize`. Every query takes the school from the token, never from
+the URL.
+
+**Why not keep tokens in the browser?** Any cross-site scripting bug could then steal them. With a session
+cookie at the edge and tokens only inside the private network, there is nothing in the browser to steal.
+ADR 14 has the details.
+
+---
+
+## 8. Bank statements and the bank feed
+
+### Uploads
+
+`services/intake/.../application/StatementImport.java`
+
+1. A bursar uploads a CSV or MT940 file and picks the account it is for.
+2. Intake asks the ledger for the school's accounts, **forwarding the bursar's own token**. The ledger
+   answers only for the school in that token, so nobody can claim another school's account.
+3. The file's SHA-256 fingerprint is checked: the same file twice is refused, with the date it was
+   imported.
+4. Credits become payments through the same `PaymentIntake.accept` as M-Pesa. A line seen in an earlier,
+   overlapping statement is recognised by its bank reference and skipped.
+
+The parsers are in `domain/statement/`:
+
+- **CSV**: banks name their columns differently, so each column is found by any of its common names.
+- **MT940**: the SWIFT format. `:61:` lines hold the amount, the depositor's reference and the bank's
+  reference; `:86:` holds the narrative, which can run over several lines.
+
+### The SOAP feed
+
+Many Kenyan banks still offer corporate statements as SOAP services. `simulators/bank` plays one
+(Harambee Bank, fictional), and intake polls it:
+
+- The bank publishes an XML schema. Intake keeps its own copy and generates Java classes from it at build
+  time.
+- `GetTransactions(account, afterSequence)` returns newer transactions. Intake saves the last sequence it
+  saw, **after** recording the payments, so a crash means re-reading, never skipping. Re-read transactions
+  are ignored by their bank transaction ID.
+
+---
+
+## 9. When something fails: dead letters
+
+If the ledger cannot process an event, it retries 5 times with growing pauses. Then the event is parked in
+`payments.received.v1.dlt` with the error in its headers, and the ledger moves on to the next one. Nothing
+is lost, and nothing is applied twice.
+
+Once the cause is fixed, `libs/messaging/.../DeadLetterReplay.java` (an internal actuator endpoint) sends
+the parked events back. Replaying twice sends nothing twice, and consumers skip anything that already
+succeeded. The runbook is `docs/runbooks/dead-letters.md`.
+
+---
+
+## 10. Why each big decision was made
 
 The full reasoning is in `docs/adr/`. The short versions:
 
@@ -206,10 +293,13 @@ The full reasoning is in `docs/adr/`. The short versions:
 | Two-step receipts (ADR 10) | One path for automatic and manual matching; visible unapplied total | Post straight to the student |
 | Spring Boot 4.2, not 3.x (ADR 2) | 3.x was leaving support; 4.2 pairs with Spring Cloud 2026.0 | Boot 3.5 |
 | Validation always accepts (ADR 9) | Never bounce a parent's fees over a typo | Reject unknown accounts |
+| Sessions at the edge, JWTs inside (ADR 14) | No tokens in the browser; services still check who is calling | Tokens in the browser |
+| JPA for set-up, SQL for the books (ADR 15) | Forms and filters suit JPA; balances need exact SQL | One style everywhere |
+| SOAP feed polled with a cursor (ADR 16) | What Kenyan banks actually offer; crash-safe | REST, or push |
 
 ---
 
-## 8. Questions you will be asked
+## 11. Questions you will be asked
 
 **"What happens if Kafka goes down during the term-start rush?"**
 Intake keeps accepting payments: they are committed to PostgreSQL with their outbox rows. The relay retries
@@ -237,6 +327,16 @@ truth; a balance can always be recomputed from it.
 
 **"How do you stop two payments to the same student deadlocking?"**
 `JournalEntryDraft` sorts lines by account ID, so every transaction locks balance rows in the same order.
+
+**"How do you stop one school seeing another school's data?"**
+Two layers. Each service has its own database login that cannot touch other services' tables. Inside the
+ledger, every table has `school_id` and every query takes it from the caller's signed token. The
+repositories don't even offer a bare `findById`, so forgetting the school doesn't compile. Tests try to
+cross the line and expect a 404.
+
+**"What stops someone enumerating parents' phone numbers through the sign-in form?"**
+The response is identical for registered and unregistered numbers, and requests are rate-limited per number
+and per address. A code is only sent to a real guardian's phone.
 
 **"Why is M-Pesa validation set to always accept?"**
 Rejecting sends the parent's money back over a typo. Karo's job is to deal with messy references, so it
