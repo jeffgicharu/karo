@@ -160,9 +160,11 @@ services:
       KARO_ANTHROPIC_WORKSPACE_ID: ${KARO_ANTHROPIC_WORKSPACE_ID:-}
       SPRING_PROFILES_ACTIVE: demo
       KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
-      JAVA_OPTS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=176m"
-    # Heap, metaspace and code cache can reach about 500 MB before threads and native memory.
-    mem_limit: 640m
+      # Metaspace measured at 154 MB with GraphQL, PDF and Excel loaded, and about 13 MB more once the AI
+      # client is in use.
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=224m"
+    # Heap 256 MB, metaspace up to 224 MB, code cache 64 MB, then threads and native memory.
+    mem_limit: 704m
     depends_on:
       kafka:
         condition: service_healthy

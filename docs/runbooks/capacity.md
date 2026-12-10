@@ -15,14 +15,14 @@ in usage show up release by release.
 | Container | Used | Limit | Heap (`-Xmx`) |
 |---|---|---|---|
 | kafka | 455 MB | 768 MB | 384 MB |
-| ledger | 365 MB | 640 MB | 256 MB |
+| ledger | 365 MB | 704 MB | 256 MB |
 | gateway | 280 MB | 448 MB | 224 MB |
 | intake | 261 MB | 448 MB | 224 MB |
 | notify | 162 MB | 384 MB | 160 MB |
 | bank (simulator) | 155 MB | 288 MB | 128 MB |
 | redis | 8 MB | 64 MB | n/a |
 | web | 6 MB | 48 MB | n/a |
-| **Total** | **1.69 GB** | **3.02 GB** | |
+| **Total** | **1.69 GB** | **3.08 GB** | |
 
 The whole server was at 2.4 GB of 11 GB.
 
@@ -32,9 +32,10 @@ to come will add pressure. Notify went from 320 to 384 MB when it gained a datab
 Kafka's retention (7 days, 64 MB segments) is held on disk and in page cache, which the kernel can reclaim,
 so it does not count against the limit the way the heap does.
 
-With AI matching switched on, the Anthropic SDK adds about 13 MB of metaspace to the ledger: 133 MB to
-147 MB in a test JVM with the full ledger context after one real call, against the ledger's 176 MB cap. The
-test JVM also carries test libraries, so production has a little more room.
+The ledger's class metadata grows with what it does. Measured on a running ledger after serving the
+dashboard's GraphQL reads, PDF receipts and Excel exports: 154 MB of metaspace and 51 MB of compiled code. The
+Anthropic SDK adds about 13 MB more once AI matching is in use (measured in a test JVM: 133 MB to 147 MB after
+one real call). The ledger's metaspace cap is therefore 224 MB, with its container at 704 MB.
 
 
 ## How the JVMs are sized
