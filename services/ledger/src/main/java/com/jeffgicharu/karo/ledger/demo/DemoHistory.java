@@ -110,15 +110,23 @@ public class DemoHistory {
         this.properties = properties;
     }
 
-    /** Whether the demo already holds the history this calendar calls for. */
+    /**
+     * The version of the story below. Raise it whenever the replay changes, so that the release carrying the
+     * change rebuilds the demo when it starts instead of waiting for the night.
+     */
+    static final int VERSION = 2;
+
+    /** Whether the demo already holds the history this calendar and this version of the replay call for. */
     boolean isCurrent(UUID school, LocalDate today) {
         String previous = Terms.around(today).previous().name();
         return jdbc.sql("""
                         select exists (select 1 from invoice i join academic_term t on t.id = i.term_id
                                        where i.school_id = :school and t.name = :term)
+                           and exists (select 1 from demo_history h where h.school_id = :school and h.version = :version)
                         """)
                 .param("school", school)
                 .param("term", previous)
+                .param("version", VERSION)
                 .query(Boolean.class)
                 .single();
     }
@@ -135,6 +143,10 @@ public class DemoHistory {
             }
             as(step.actor(), step.at(), step.work());
         }
+        jdbc.sql("insert into demo_history (school_id, version, built_at) values (:school, :version, now())")
+                .param("school", school)
+                .param("version", VERSION)
+                .update();
         log.info(
                 "Rebuilt the demo school: {} replayed from {} to yesterday ({} steps, {} payments)",
                 terms.previous().name(),

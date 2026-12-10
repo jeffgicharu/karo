@@ -73,6 +73,12 @@ class DemoResetTest {
 
         assertThat(count("select count(*) from student where school_id = :school", school))
                 .isEqualTo(48);
+        assertThat(jdbc.sql("select version from demo_history where school_id = :school")
+                        .param("school", school)
+                        .query(Integer.class)
+                        .single())
+                .as("the build records the replay's version, so a changed replay rebuilds the demo on release")
+                .isEqualTo(DemoHistory.VERSION);
         assertThat(count("select count(*) from guardian where school_id = :school", school))
                 .as("seven families have two children here")
                 .isEqualTo(41);
