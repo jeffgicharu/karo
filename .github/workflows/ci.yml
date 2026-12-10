@@ -164,6 +164,8 @@ jobs:
           KARO_JWT_SIGNING_KEY: ${{ secrets.KARO_JWT_SIGNING_KEY }}
           DARAJA_CONSUMER_KEY: ${{ secrets.DARAJA_CONSUMER_KEY }}
           DARAJA_CONSUMER_SECRET: ${{ secrets.DARAJA_CONSUMER_SECRET }}
+          KARO_ANTHROPIC_KEY: ${{ secrets.KARO_ANTHROPIC_KEY }}
+          KARO_ANTHROPIC_WORKSPACE_ID: ${{ vars.KARO_ANTHROPIC_WORKSPACE_ID }}
           # The demo school's paybill is the Daraja sandbox shortcode intake registers its callbacks for.
           KARO_DEMO_MPESA_SHORT_CODE: ${{ vars.KARO_DARAJA_SHORT_CODE }}
         run: |
@@ -175,7 +177,8 @@ jobs:
           # Secrets travel on stdin, never as arguments. Empty values are left out.
           {
             for name in GHCR_USER GHCR_TOKEN KARO_DARAJA_CALLBACK_TOKEN KARO_JWT_SIGNING_KEY \
-                        DARAJA_CONSUMER_KEY DARAJA_CONSUMER_SECRET KARO_DEMO_MPESA_SHORT_CODE; do
+                        DARAJA_CONSUMER_KEY DARAJA_CONSUMER_SECRET KARO_ANTHROPIC_KEY KARO_ANTHROPIC_WORKSPACE_ID \
+                        KARO_DEMO_MPESA_SHORT_CODE; do
               value=${!name}
               [[ -n $value ]] && printf '%s=%s\n' "$name" "$value"
             done

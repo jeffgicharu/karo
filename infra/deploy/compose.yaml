@@ -153,6 +153,10 @@ services:
       KARO_LEDGER_DB_PASSWORD: ${KARO_LEDGER_DB_PASSWORD:?}
       KARO_ISSUER: https://karo.jeffgicharu.com
       KARO_JWKS_URL: http://gateway:8080/oauth2/jwks
+      # AI suggestions run only when a key for Karo's own Anthropic workspace is configured.
+      KARO_AI_ENABLED: "true"
+      KARO_ANTHROPIC_KEY: ${KARO_ANTHROPIC_KEY:-}
+      KARO_ANTHROPIC_WORKSPACE_ID: ${KARO_ANTHROPIC_WORKSPACE_ID:-}
       SPRING_PROFILES_ACTIVE: demo
       KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
       JAVA_OPTS: "-Xms128m -Xmx256m -XX:MaxMetaspaceSize=176m"
