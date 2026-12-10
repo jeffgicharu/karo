@@ -6,10 +6,37 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # Only the paths listed here reach internal services. Their actuator endpoints never do.
+          routes:
+            - id: mpesa-callbacks
+              uri: ${KARO_INTAKE_URL:http://localhost:9110}
+              predicates:
+                - Path=/api/intake/c2b/**
+                - Method=POST
+              filters:
+                - StripPrefix=2
+
+karo:
+  status:
+    services:
+      - id: intake
+        name: Payment intake
+        health-url: ${KARO_INTAKE_URL:http://localhost:9110}/actuator/health
+      - id: ledger
+        name: Ledger and matching
+        health-url: ${KARO_LEDGER_URL:http://localhost:9120}/actuator/health
+      - id: notify
+        name: Parent notifications
+        health-url: ${KARO_NOTIFY_URL:http://localhost:9130}/actuator/health
 
 server:
   port: ${PORT:9100}
   shutdown: graceful
+  forward-headers-strategy: native
 
 management:
   endpoints:
