@@ -97,7 +97,7 @@ services:
 
   gateway:
     <<: *service
-    image: ghcr.io/jeffgicharu/karo-gateway:${KARO_VERSION:?release tag}
+    image: ghcr.io/jeffgicharu/karo/gateway:${KARO_VERSION:?release tag}
     environment:
       KARO_DB_HOST: ${KARO_DB_HOST:?}
       KARO_DB_PORT: ${KARO_DB_PORT:?}
@@ -124,7 +124,7 @@ services:
 
   intake:
     <<: *service
-    image: ghcr.io/jeffgicharu/karo-intake:${KARO_VERSION:?release tag}
+    image: ghcr.io/jeffgicharu/karo/intake:${KARO_VERSION:?release tag}
     environment:
       <<: *database
       KARO_INTAKE_DB_PASSWORD: ${KARO_INTAKE_DB_PASSWORD:?}
@@ -148,7 +148,7 @@ services:
 
   ledger:
     <<: *service
-    image: ghcr.io/jeffgicharu/karo-ledger:${KARO_VERSION:?release tag}
+    image: ghcr.io/jeffgicharu/karo/ledger:${KARO_VERSION:?release tag}
     environment:
       <<: *database
       KARO_LEDGER_DB_PASSWORD: ${KARO_LEDGER_DB_PASSWORD:?}
@@ -173,7 +173,7 @@ services:
 
   notify:
     <<: *service
-    image: ghcr.io/jeffgicharu/karo-notify:${KARO_VERSION:?release tag}
+    image: ghcr.io/jeffgicharu/karo/notify:${KARO_VERSION:?release tag}
     environment:
       <<: *database
       KARO_NOTIFY_DB_PASSWORD: ${KARO_NOTIFY_DB_PASSWORD:?}
@@ -193,7 +193,7 @@ services:
   # is reachable only on the private network.
   bank:
     <<: *service
-    image: ghcr.io/jeffgicharu/karo-bank-simulator:${KARO_VERSION:?release tag}
+    image: ghcr.io/jeffgicharu/karo/bank-simulator:${KARO_VERSION:?release tag}
     environment:
       # The demo's daily traffic: families paying by M-Pesa through intake's callback, and bank deposits.
       HARAMBEE_TRAFFIC: "true"
@@ -205,7 +205,7 @@ services:
     mem_limit: 288m
 
   web:
-    image: ghcr.io/jeffgicharu/karo-web:${KARO_VERSION:?release tag}
+    image: ghcr.io/jeffgicharu/karo/web:${KARO_VERSION:?release tag}
     restart: unless-stopped
     networks: [karo]
     read_only: true

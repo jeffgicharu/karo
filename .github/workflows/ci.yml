@@ -129,8 +129,8 @@ jobs:
         id: deploy-config
         env:
           SSH_KEY: ${{ secrets.KARO_DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.KARO_DEPLOY_KNOWN_HOSTS }}
-          HOST: ${{ vars.KARO_DEPLOY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.KARO_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.KARO_DEPLOY_HOST }}
         run: |
           if [[ -n $SSH_KEY && -n $KNOWN_HOSTS && -n $HOST ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -155,9 +155,9 @@ jobs:
       - name: Deploy the release
         env:
           SSH_KEY: ${{ secrets.KARO_DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.KARO_DEPLOY_KNOWN_HOSTS }}
-          HOST: ${{ vars.KARO_DEPLOY_HOST }}
-          PORT: ${{ vars.KARO_DEPLOY_PORT || '22' }}
+          KNOWN_HOSTS: ${{ secrets.KARO_DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.KARO_DEPLOY_HOST }}
+          PORT: ${{ secrets.KARO_DEPLOY_PORT || '22' }}
           GHCR_USER: ${{ github.repository_owner }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           KARO_DARAJA_CALLBACK_TOKEN: ${{ secrets.KARO_DARAJA_CALLBACK_TOKEN }}
@@ -210,8 +210,8 @@ jobs:
 
       - name: Record container memory on the server
         env:
-          HOST: ${{ vars.KARO_DEPLOY_HOST }}
-          PORT: ${{ vars.KARO_DEPLOY_PORT || '22' }}
+          HOST: ${{ secrets.KARO_DEPLOY_HOST }}
+          PORT: ${{ secrets.KARO_DEPLOY_PORT || '22' }}
         run: |
           {
             echo "### Memory after deploying ${GITHUB_SHA:0:7}"

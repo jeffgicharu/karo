@@ -129,8 +129,8 @@ trap 'docker logout "$REGISTRY" >/dev/null 2>&1 || true; rm -f "$tmp_secrets"' E
 
 release="$RELEASES/$TAG"
 mkdir -p "$release"
-docker pull --quiet "$IMAGE_PREFIX-deploy:$TAG" >/dev/null
-container=$(docker create "$IMAGE_PREFIX-deploy:$TAG" bundle)
+docker pull --quiet "$IMAGE_PREFIX/deploy:$TAG" >/dev/null
+container=$(docker create "$IMAGE_PREFIX/deploy:$TAG" bundle)
 docker cp "$container:/bundle/." "$release/"
 docker rm "$container" >/dev/null
 [[ -f $release/compose.yaml ]] || die "the release bundle has no compose.yaml"

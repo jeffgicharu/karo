@@ -22,7 +22,7 @@ How Karo runs in production, as a model rather than a machine. The reasons are i
 
 1. A push to `main` runs CI: a secret scan of the history, the build and every test (against real PostgreSQL,
    Kafka and Redis in containers), the site and dashboard build, and the images, tagged with the commit SHA and
-   pushed to the registry.
+   pushed to the registry as `ghcr.io/jeffgicharu/karo/<image>`, packages owned by the repository.
 2. The deploy job connects to the host over SSH with a key that can run one forced command. That command
    accepts only a commit SHA as its argument, and the deployment's secrets on stdin; it refuses anything else.
 3. [`infra/deploy/deploy.sh`](../infra/deploy/deploy.sh) validates its input, pulls the images for that SHA,
@@ -45,8 +45,8 @@ repository. A missing optional value switches its feature off and nothing else b
 | `KARO_ANTHROPIC_KEY`, `KARO_ANTHROPIC_WORKSPACE_ID` | The optional AI matching assistant |
 | `KARO_JWT_SIGNING_KEY` | The gateway's key for signing the short-lived tokens services trust |
 
-The deploy key and the host's address are Actions secrets and variables used only by the deploy job. Each
-service's database password lives only in the host's environment file.
+The deploy key and the deploy target (host, port and host key) are Actions secrets, masked in logs and used
+only by the deploy job. Each service's database password lives only in the host's environment file.
 
 ## Memory
 
