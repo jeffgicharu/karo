@@ -47,11 +47,11 @@ public class AuditLog {
                 .single();
         params.put("limit", size);
         params.put("offset", (long) page * size);
-        List<Entry> items =
-                new ArrayList<>(jdbc.sql("""
+        List<Entry> items = new ArrayList<>(
+                jdbc.sql("""
                         select id, occurred_at, actor, actor_name, action, subject_type, subject_id, summary
                         from audit_event
-                        """ + where + " order by occurred_at desc, id limit :limit offset :offset")
+                        """ + where + " order by occurred_at desc, position desc limit :limit offset :offset")
                         .params(params)
                         .query((rs, n) -> new Entry(
                                 rs.getObject("id", UUID.class),

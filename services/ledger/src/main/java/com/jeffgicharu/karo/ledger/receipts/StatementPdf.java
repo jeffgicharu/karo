@@ -71,7 +71,17 @@ class StatementPdf {
 
             for (Statements.Line line : statement.lines()) {
                 var details = PdfCanvas.lines(regular, 9.5f, Columns.DETAILS_WIDTH, line.details());
-                float height = details.size() * ROW;
+                // An invoice lists what it was for, so its total explains itself.
+                var items = line.items().isEmpty()
+                        ? List.<String>of()
+                        : PdfCanvas.lines(
+                                regular,
+                                8,
+                                Columns.DETAILS_WIDTH,
+                                line.items().stream()
+                                        .map(item -> item.description() + " " + money(item.amountMinor()))
+                                        .collect(java.util.stream.Collectors.joining(" · ")));
+                float height = details.size() * ROW + items.size() * 11;
                 if (y - height < BOTTOM) {
                     page = pages.next();
                     y = columns(page, pages.top());
@@ -87,6 +97,10 @@ class StatementPdf {
                 for (String row : details) {
                     page.text(regular, 9.5f, MARGIN + Columns.DATE_WIDTH, lineY, INK, row);
                     lineY -= ROW;
+                }
+                for (String row : items) {
+                    page.text(regular, 8, MARGIN + Columns.DATE_WIDTH, lineY + 3, MUTED, row);
+                    lineY -= 11;
                 }
                 if (line.chargedMinor() > 0) {
                     page.textRightAt(regular, 9.5f, Columns.chargedRight(page), y, INK, money(line.chargedMinor()));

@@ -282,6 +282,13 @@ type StatementLine {
     chargedMinor: Long!
     paidMinor: Long!
     balanceAfterMinor: Long!
+    "What an invoice was for, item by item; empty for other lines."
+    items: [StatementItem!]!
+}
+
+type StatementItem {
+    description: String!
+    amountMinor: Long!
 }
 
 type Receipt {

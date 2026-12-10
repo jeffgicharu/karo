@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SchoolSetup {
 
+    private static final java.time.format.DateTimeFormatter DAY =
+            java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK);
+
     private final SchoolClasses classes;
     private final AcademicTerms terms;
     private final FeeItems feeItems;
@@ -70,7 +73,7 @@ public class SchoolSetup {
                 AuditAction.TERM_CREATED,
                 "TERM",
                 term.id(),
-                "Term " + term.name() + " created, " + startsOn + " to " + endsOn,
+                term.name() + " created: " + DAY.format(startsOn) + " to " + DAY.format(endsOn),
                 null,
                 null);
         return term;
@@ -117,7 +120,14 @@ public class SchoolSetup {
                 .orElseGet(() -> new FeeStructure(schoolId, termId, classId));
         structure.setAmounts(amounts);
         FeeStructure saved = feeStructures.save(structure);
-        long total = amounts.values().stream().mapToLong(Long::longValue).sum();
+        long everyone = known.stream()
+                .filter(item -> !item.optional())
+                .mapToLong(item -> amounts.get(item.id()))
+                .sum();
+        String optional = known.stream()
+                .filter(FeeItem::optional)
+                .map(item -> item.name() + " " + AuditTrail.kes(amounts.get(item.id())))
+                .collect(java.util.stream.Collectors.joining(", "));
         audit.record(
                 schoolId,
                 AuditAction.FEE_STRUCTURE_SET,
@@ -125,8 +135,8 @@ public class SchoolSetup {
                 termId,
                 "Fees for " + schoolClass(schoolId, classId).displayName() + " in "
                         + term(schoolId, termId).name()
-                        + " set at " + AuditTrail.kes(total) + " across " + amounts.size()
-                        + (amounts.size() == 1 ? " item" : " items"),
+                        + ": " + AuditTrail.kes(everyone) + " for every student"
+                        + (optional.isEmpty() ? "" : ", plus optional " + optional),
                 java.util.Map.of("classId", classId),
                 null);
         return saved;

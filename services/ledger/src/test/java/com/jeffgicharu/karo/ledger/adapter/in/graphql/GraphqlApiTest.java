@@ -160,6 +160,8 @@ class GraphqlApiTest {
                   payments(filter: { search: "fees" }) { total receivedMinor items { accountReference } }
                   students(search: "halima") { total items { fullName className balanceMinor } }
                   auditLog(filter: { action: "PAYMENT_ALLOCATED" }) { total items { actionLabel actorName summary } }
+                  terms: auditLog(filter: { action: "TERM_CREATED" }) { items { summary } }
+                  fees: auditLog(filter: { action: "FEE_STRUCTURE_SET" }) { items { summary } }
                 }
                 """,
                 Map.of("from", TODAY.minusDays(1).toString(), "to", TODAY.toString()));
@@ -175,6 +177,11 @@ class GraphqlApiTest {
         assertThat(data.at("/auditLog/total").asLong()).isEqualTo(2);
         assertThat(data.at("/auditLog/items/0/actionLabel").asString()).isEqualTo("Payment applied");
         assertThat(data.at("/auditLog/items/0/actorName").asString()).isEqualTo("Automatic matching");
+        assertThat(data.at("/terms/items/0/summary").asString())
+                .startsWith("Term 1 created: ")
+                .matches("Term 1 created: \\d{1,2} [A-Z][a-z]{2} \\d{4} to \\d{1,2} [A-Z][a-z]{2} \\d{4}");
+        assertThat(data.at("/fees/items").valueStream().map(f -> f.get("summary").asString()))
+                .contains("Fees for Grade 8 in Term 1: KES 22,000 for every student");
     }
 
     @Test
@@ -183,7 +190,7 @@ class GraphqlApiTest {
         JsonNode data = query(parent, """
                 query($faith: ID!, $halima: ID!) {
                   myChildren { fullName balanceMinor paybill }
-                  faith: myChild(id: $faith) { child { fullName } statement { type paidMinor } receipts { receiptNumber } }
+                  faith: myChild(id: $faith) { child { fullName } statement { type details paidMinor items { description amountMinor } } receipts { receiptNumber } }
                   halima: myChild(id: $halima) { child { fullName } }
                 }
                 """, Map.of("faith", faith.toString(), "halima", halima.toString()));
@@ -199,6 +206,9 @@ class GraphqlApiTest {
                         .map(line -> line.get("type").asString()))
                 .contains("INVOICE", "ALLOCATION");
         assertThat(data.get("halima").isNull()).as("another family's child").isTrue();
+        assertThat(data.at("/faith/statement/0/details").asString()).isEqualTo("Term 1 fees · INV-000001");
+        assertThat(data.at("/faith/statement/0/items/0/description").asString()).isEqualTo("Tuition");
+        assertThat(data.at("/faith/statement/0/items/0/amountMinor").asLong()).isEqualTo(2_000_000);
     }
 
     @Test

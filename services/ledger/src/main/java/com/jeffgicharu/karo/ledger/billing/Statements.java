@@ -29,7 +29,7 @@ public class Statements {
     public Statement forStudent(UUID schoolId, UUID studentId) {
         Student student = students.findById(schoolId, studentId).orElseThrow(() -> new NotFoundException("Student"));
         List<Line> lines = jdbc.sql("""
-                        select e.effective_at, e.recorded_at, e.entry_type, e.description,
+                        select e.id as entry_id, e.effective_at, e.recorded_at, e.entry_type, e.description,
                                l.side, l.amount_minor, l.balance_after_minor
                         from journal_line l
                         join journal_entry e on e.id = l.entry_id
@@ -42,6 +42,7 @@ public class Statements {
                     boolean debit = "D".equals(rs.getString("side"));
                     long amount = rs.getLong("amount_minor");
                     return new Line(
+                            rs.getObject("entry_id", UUID.class),
                             rs.getTimestamp("effective_at").toInstant(),
                             rs.getTimestamp("recorded_at").toInstant(),
                             rs.getString("entry_type"),
@@ -49,9 +50,24 @@ public class Statements {
                             details(rs.getString("entry_type"), rs.getString("description")),
                             debit ? amount : 0,
                             debit ? 0 : amount,
-                            rs.getLong("balance_after_minor"));
+                            rs.getLong("balance_after_minor"),
+                            List.of());
                 })
                 .list();
+        // What each invoice was for, so a total such as KES 26,000 explains itself.
+        var items = new java.util.HashMap<UUID, List<Item>>();
+        jdbc.sql("""
+                        select i.journal_entry_id, l.description, l.amount_minor
+                        from invoice i join invoice_line l on l.invoice_id = i.id
+                        where i.school_id = :schoolId and i.student_id = :studentId
+                        order by i.journal_entry_id, l.line_number
+                        """).param("schoolId", schoolId).param("studentId", studentId).query(rs -> {
+            items.computeIfAbsent(rs.getObject("journal_entry_id", UUID.class), key -> new java.util.ArrayList<>())
+                    .add(new Item(rs.getString("description"), rs.getLong("amount_minor")));
+        });
+        lines = lines.stream()
+                .map(line -> line.withItems(telling(line, items.getOrDefault(line.entryId(), List.of()))))
+                .toList();
         long balance = lines.isEmpty() ? 0 : lines.getLast().balanceAfterMinor();
         return new Statement(student.id(), student.admissionNumber(), student.fullName(), balance, lines);
     }
@@ -93,6 +109,7 @@ public class Statements {
 
     /** @param details the description written for families; see {@link #details} */
     public record Line(
+            UUID entryId,
             Instant effectiveAt,
             Instant recordedAt,
             String type,
@@ -100,7 +117,34 @@ public class Statements {
             String details,
             long chargedMinor,
             long paidMinor,
-            long balanceAfterMinor) {}
+            long balanceAfterMinor,
+            List<Item> items) {
+
+        Line withItems(List<Item> found) {
+            return new Line(
+                    entryId,
+                    effectiveAt,
+                    recordedAt,
+                    type,
+                    description,
+                    details,
+                    chargedMinor,
+                    paidMinor,
+                    balanceAfterMinor,
+                    found);
+        }
+    }
+
+    /** An invoice's items, unless the only item just repeats the invoice's own description, as a one-off charge does. */
+    private static List<Item> telling(Line line, List<Item> items) {
+        if (items.size() == 1 && line.details().startsWith(items.getFirst().description())) {
+            return List.of();
+        }
+        return items;
+    }
+
+    /** One item on an invoice, such as tuition or the school bus. */
+    public record Item(String description, long amountMinor) {}
 
     public record Statement(
             UUID studentId, String admissionNumber, String fullName, long balanceMinor, List<Line> lines) {}

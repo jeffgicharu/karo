@@ -133,6 +133,26 @@ class AuditLogTest {
                 .isZero();
     }
 
+    @Autowired
+    AuditTrail trail;
+
+    @Autowired
+    org.springframework.transaction.support.TransactionTemplate transactions;
+
+    @Test
+    void keepsEntriesFromOneMomentInTheOrderTheyHappened() {
+        transactions.executeWithoutResult(status -> {
+            for (String step : List.of("first", "second", "third")) {
+                trail.record(school, AuditAction.CHARGE_ADDED, "STUDENT", faith, step, null, "staff:test");
+            }
+        });
+
+        assertThat(log.entries(school, new AuditLog.Filter(AuditAction.CHARGE_ADDED, null, null, null), 0, 10)
+                        .items())
+                .extracting(AuditLog.Entry::summary)
+                .containsExactly("third", "second", "first");
+    }
+
     @Test
     void cannotBeEditedOrDeleted() {
         assertThatThrownBy(() -> jdbc.sql("update audit_event set summary = 'nothing happened' where school_id = :s")
