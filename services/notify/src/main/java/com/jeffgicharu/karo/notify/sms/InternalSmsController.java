@@ -33,7 +33,7 @@ class InternalSmsController {
     @PostMapping("/internal/sms")
     @ResponseStatus(HttpStatus.ACCEPTED)
     Map<String, String> send(@Valid @RequestBody Message message) {
-        String id = sms.send(message.to(), message.text());
+        String id = sms.send(message.to(), message.text()).messageId();
         meters.counter("karo.notify.sms", "purpose", message.purpose().name()).increment();
         return Map.of("messageId", id);
     }

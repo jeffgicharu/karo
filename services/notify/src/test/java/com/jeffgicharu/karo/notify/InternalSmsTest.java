@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jeffgicharu.karo.notify.sms.Masking;
 import com.jeffgicharu.karo.security.Role;
+import com.jeffgicharu.karo.testing.KaroContainers;
 import com.jeffgicharu.karo.testing.TestTokens;
 import java.util.UUID;
 import org.assertj.core.api.Assertions;
@@ -20,7 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestTokens.Trust.class)
+@Import({KaroContainers.class, TestTokens.Trust.class})
 class InternalSmsTest {
 
     static final String GATEWAY =

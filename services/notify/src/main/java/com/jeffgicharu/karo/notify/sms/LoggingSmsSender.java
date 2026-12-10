@@ -13,13 +13,18 @@ public class LoggingSmsSender implements SmsSender {
     private static final Logger log = LoggerFactory.getLogger(LoggingSmsSender.class);
 
     @Override
-    public String send(String to, String message) {
+    public Sent send(String to, String message) {
         String id = "log-" + UUID.randomUUID();
         log.info(
                 "SMS {} to {} ({} characters) not sent: no SMS provider configured",
                 id,
                 Masking.phone(to),
                 message.length());
-        return id;
+        return new Sent(id, null);
+    }
+
+    @Override
+    public String provider() {
+        return "log";
     }
 }
