@@ -90,6 +90,10 @@ done
 [[ -n $ghcr_token ]] || die "GHCR_TOKEN is missing"
 [[ -r $SERVER_ENV ]] || die "$SERVER_ENV is missing"
 
+# One deploy at a time, even if CI's own concurrency control is bypassed.
+exec 9>"$KARO_HOME/.deploy.lock"
+flock --nonblock 9 || die "another deploy is running"
+
 log "deploying release $TAG"
 
 # 2. Application secrets. Written to a temporary file first so a failed deploy never leaves half a file.
