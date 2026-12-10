@@ -69,21 +69,35 @@ class DemoResetTest {
         UUID school = properties.schoolId();
 
         assertThat(count("select count(*) from student where school_id = :school", school))
-                .isEqualTo(8);
-        assertThat(count("select count(*) from invoice where school_id = :school", school))
-                .isEqualTo(8);
+                .isEqualTo(48);
         assertThat(count("select count(*) from guardian where school_id = :school", school))
-                .as("siblings share a guardian")
-                .isEqualTo(7);
+                .as("seven families have two children here")
+                .isEqualTo(41);
+        assertThat(count("select count(*) from invoice where school_id = :school", school))
+                .as("the last finished term, and the next once it is invoiced")
+                .isGreaterThanOrEqualTo(48);
+        assertThat(count("select count(*) from payment where school_id = :school", school))
+                .isGreaterThan(80);
         assertThat(jdbc.sql("select distinct actor_name from audit_event where school_id = :school")
                         .param("school", school)
                         .query(String.class)
                         .list())
-                .as("the set-up shows in the audit log, attributed to the demo")
-                .containsExactly("Demo set-up");
+                .as("the history shows who did what")
+                .contains("Grace Wambui", "Peter Otieno", "Automatic matching");
         assertThat(count(
-                        "select count(*) from audit_event where school_id = :school and action = 'INVOICES_ISSUED'",
+                        "select count(*) from audit_event where school_id = :school and occurred_at < now() - interval '30 days'",
                         school))
+                .as("history is dated when it happened")
+                .isPositive();
+        assertThat(count(
+                        "select count(*) from payment where school_id = :school and status = 'REFUND_REQUESTED'",
+                        school))
+                .as("the duplicate and the stranger's payment")
+                .isEqualTo(2);
+        assertThat(count(
+                        "select count(*) from payment_allocation where school_id = :school and reversed_at is not null",
+                        school))
+                .as("the payment put on the wrong child and corrected")
                 .isEqualTo(1);
     }
 

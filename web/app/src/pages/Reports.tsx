@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { date, daysBefore, kes, percent, plural, today } from "../api/format";
+import { date, daysBefore, duration, kes, percent, plural, today } from "../api/format";
 import { graphql } from "../api/graphql";
 import type { AgeingBucket, DayCollection, MatchingStatistics, Term, TermSummary } from "../api/types";
 import { Bars, ColumnChart } from "../components/Charts";
@@ -206,7 +206,7 @@ function ReportBody({
             <p>
               <strong>{percent(m.automaticRate)}</strong> of {plural(m.payments, "payment")} were applied automatically.
               {m.medianMinutesToDecision !== null && (
-                <> Bursars placed the rest in a median of {Math.round(m.medianMinutesToDecision)} minutes.</>
+                <> Bursars placed the rest in a median of {duration(m.medianMinutesToDecision)}.</>
               )}
             </p>
             <dl className="definition-list">

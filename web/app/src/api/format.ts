@@ -85,6 +85,13 @@ export function telHref(value: string): string | undefined {
   return /^254\d{9}$/.test(value) ? "tel:+" + value : undefined;
 }
 
+/** 50 minutes, 14 hours, or 2 days: whichever reads naturally. */
+export function duration(minutes: number): string {
+  if (minutes < 120) return plural(Math.round(minutes), "minute");
+  if (minutes < 48 * 60) return plural(Math.round(minutes / 60), "hour");
+  return plural(Math.round(minutes / (24 * 60)), "day");
+}
+
 export function plural(count: number, one: string, many: string = one + "s"): string {
   return count.toLocaleString("en-KE") + " " + (count === 1 ? one : many);
 }
