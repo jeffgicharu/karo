@@ -185,15 +185,21 @@ jobs:
 
       - name: Smoke test the live site
         run: |
+          # Karo's own components must all be up. Integrations with third parties (the M-Pesa sandbox,
+          # the bank feed) are reported but do not fail a deploy: their state is outside this release.
+          core='["gateway","intake","ledger","notify","database","streaming"]'
           for attempt in $(seq 1 30); do
-            status=$(curl -fsS --max-time 10 https://karo.jeffgicharu.com/api/status | jq -r .status || true)
-            if [[ $status == operational ]]; then
+            report=$(curl -fsS --max-time 10 https://karo.jeffgicharu.com/api/status || true)
+            down=$(jq -r --argjson core "$core" \
+              '[.components[] | select(.id as $id | $core | index($id)) | select(.status != "up") | .id] | join(",")' \
+              <<<"${report:-{\"components\":[]\}}" 2>/dev/null || echo "unreadable")
+            if [[ -n $report && -z $down ]]; then
               curl -fsS --max-time 10 -o /dev/null https://karo.jeffgicharu.com/
               curl -fsS --max-time 10 -o /dev/null https://karo.jeffgicharu.com/status/
-              echo "Live and operational."
+              jq -r '.components[] | "\(.id): \(.status)"' <<<"$report"
               exit 0
             fi
-            echo "Attempt $attempt: status is '${status:-unreachable}'"
+            echo "Attempt $attempt: not up yet: ${down:-unreachable}"
             sleep 10
           done
           exit 1
