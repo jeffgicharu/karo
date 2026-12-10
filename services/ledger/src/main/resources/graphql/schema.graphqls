@@ -1,0 +1,390 @@
+"""
+Karo's read API for the bursar dashboard and the parent portal. Money is always a Long of minor units
+(cents): 150000 is KES 1,500.00. Days are Nairobi days. Changes go through the REST API.
+"""
+schema {
+    query: Query
+}
+
+scalar Long
+scalar Date
+scalar DateTime
+
+type Query {
+    "Who is signed in."
+    viewer: Viewer!
+
+    # Staff: bursar or school admin. The school always comes from the caller's sign-in.
+
+    "Today's collections, the current term, the review queue and arrears at a glance."
+    overview: Overview!
+    "Payments waiting for a person to decide, newest first, with suggestions."
+    reviewQueue(page: Int = 0, size: Int = 25): ReviewQueuePage!
+    "Every payment received, newest first, filtered."
+    payments(filter: PaymentFilter, page: Int = 0, size: Int = 25): PaymentPage!
+    "A payment with what was decided about it."
+    payment(id: ID!): PaymentDetail
+    "Students, by admission number."
+    students(search: String, classId: ID, page: Int = 0, size: Int = 25): StudentPage!
+    "A student with guardians, statement and receipts."
+    student(id: ID!): StudentDetail
+    classes: [SchoolClass!]!
+    "Terms, newest first."
+    terms: [Term!]!
+    "Students who owe money, most owed first."
+    arrears(classId: ID, minimumBalanceMinor: Long, page: Int = 0, size: Int = 25): ArrearsPage!
+    "Arrears grouped by how long the oldest unpaid fee has been owed."
+    arrearsAgeing: [AgeingBucket!]!
+    "Billed, collected and outstanding for a term, by class. Without termId, the current term."
+    termSummary(termId: ID): TermSummary
+    "Money received per day, from and to inclusive, at most 366 days."
+    dailyCollections(from: Date!, to: Date!): [DayCollection!]!
+    "How payments received in a period were placed."
+    matchingStatistics(from: Date!, to: Date!): MatchingStatistics!
+    "Who did what, newest first."
+    auditLog(filter: AuditFilter, page: Int = 0, size: Int = 25): AuditPage!
+
+    # Parents. Children come from the verified phone number in the parent's sign-in.
+
+    "The signed-in parent's children."
+    myChildren: [Child!]!
+    "One of the signed-in parent's children, with statement and receipts."
+    myChild(id: ID!): ChildDetail
+}
+
+type Viewer {
+    name: String!
+    "BURSAR, SCHOOL_ADMIN or PARENT."
+    role: String!
+    "The staff member's school; null for parents, whose children may be at different schools."
+    schoolName: String
+}
+
+type Overview {
+    today: DayCollection!
+    "Null until the school has a term."
+    term: TermSummary
+    queue: QueueSummary!
+    arrears: ArrearsSummary!
+    recentPayments: [Payment!]!
+}
+
+type QueueSummary {
+    payments: Int!
+    waitingMinor: Long!
+}
+
+type ArrearsSummary {
+    students: Int!
+    owedMinor: Long!
+}
+
+type DayCollection {
+    date: Date!
+    payments: Int!
+    receivedMinor: Long!
+    "Already applied to students."
+    appliedMinor: Long!
+    "Not applied yet: in the review queue or waiting for a refund."
+    waitingMinor: Long!
+    byChannel: [ChannelTotal!]!
+}
+
+type ChannelTotal {
+    "MPESA_C2B, BANK_FILE or BANK_FEED."
+    channel: String!
+    payments: Int!
+    receivedMinor: Long!
+}
+
+type Term {
+    id: ID!
+    name: String!
+    startsOn: Date!
+    endsOn: Date!
+    "True while today is inside the term."
+    current: Boolean!
+}
+
+"""
+Payments clear a student's oldest fees first, so a term is collected by what was billed for it less what is
+still owed for it.
+"""
+type TermSummary {
+    term: Term!
+    students: Int!
+    billedMinor: Long!
+    "Bursaries, discounts and waivers for the term."
+    creditedMinor: Long!
+    collectedMinor: Long!
+    outstandingMinor: Long!
+    "Collected divided by billed less credits, from 0 to 1."
+    rate: Float!
+    classes: [ClassCollection!]!
+}
+
+type ClassCollection {
+    classId: ID
+    className: String!
+    students: Int!
+    billedMinor: Long!
+    creditedMinor: Long!
+    collectedMinor: Long!
+    outstandingMinor: Long!
+    rate: Float!
+}
+
+input PaymentFilter {
+    "MATCHED, PARTIALLY_ALLOCATED, UNMATCHED or REFUND_REQUESTED."
+    status: String
+    channel: String
+    from: Date
+    to: Date
+    "Matches the provider reference, what the payer typed, the payer's name or a bank narrative."
+    search: String
+}
+
+type Payment {
+    id: ID!
+    channel: String!
+    "The paybill or bank account the money reached."
+    collectionAccount: String!
+    "The provider's reference, such as the M-Pesa transaction code."
+    externalReference: String!
+    "What the payer typed as the account."
+    accountReference: String
+    amountMinor: Long!
+    "The part not applied to a student yet."
+    unallocatedMinor: Long!
+    paidAt: DateTime!
+    payerName: String
+    "May be partly hidden, as M-Pesa sends it."
+    payerPhone: String
+    narrative: String
+    "MATCHED, PARTIALLY_ALLOCATED, UNMATCHED or REFUND_REQUESTED."
+    status: String!
+    "Only filled in for the review queue and a single payment."
+    suggestions: [Suggestion!]!
+}
+
+type Suggestion {
+    id: ID!
+    "RULES or AI."
+    source: String!
+    "From 0 to 1."
+    confidence: Float!
+    shares: [Share!]!
+    "Why: one sentence per piece of evidence."
+    evidence: [String!]!
+    createdAt: DateTime!
+}
+
+type Share {
+    studentId: ID!
+    admissionNumber: String!
+    fullName: String!
+    amountMinor: Long!
+}
+
+type ReviewQueuePage {
+    items: [Payment!]!
+    page: Int!
+    size: Int!
+    total: Long!
+    "The total not yet applied across the whole queue."
+    waitingMinor: Long!
+}
+
+type PaymentPage {
+    items: [Payment!]!
+    page: Int!
+    size: Int!
+    total: Long!
+    "The total of every payment matching the filter."
+    receivedMinor: Long!
+}
+
+type PaymentDetail {
+    payment: Payment!
+    allocations: [Allocation!]!
+    decisions: [Decision!]!
+}
+
+type Allocation {
+    id: ID!
+    studentId: ID!
+    admissionNumber: String!
+    fullName: String!
+    amountMinor: Long!
+    "EXACT_REFERENCE, RULE, MANUAL or AI_ASSISTED."
+    method: String!
+    confidence: Float
+    reason: String!
+    decidedBy: String!
+    decidedAt: DateTime!
+    reversedAt: DateTime
+    receiptNumber: String
+}
+
+type Decision {
+    "REFUND_REQUESTED, ALLOCATION_REVERSED or SUGGESTION_DISMISSED."
+    action: String!
+    reason: String!
+    decidedBy: String!
+    decidedAt: DateTime!
+}
+
+type StudentPage {
+    items: [StudentRow!]!
+    page: Int!
+    size: Int!
+    total: Long!
+}
+
+type StudentRow {
+    id: ID!
+    admissionNumber: String!
+    fullName: String!
+    className: String
+    active: Boolean!
+    "Positive when fees are owed, negative when paid ahead."
+    balanceMinor: Long!
+}
+
+type StudentDetail {
+    student: StudentRow!
+    guardians: [Guardian!]!
+    statement: [StatementLine!]!
+    receipts: [Receipt!]!
+}
+
+type Guardian {
+    id: ID!
+    fullName: String!
+    phone: String!
+    relationship: String
+    "en or sw."
+    smsLanguage: String!
+    primary: Boolean!
+}
+
+type StatementLine {
+    effectiveAt: DateTime!
+    recordedAt: DateTime!
+    "INVOICE, CHARGE, ALLOCATION, CREDIT or REVERSAL."
+    type: String!
+    description: String!
+    chargedMinor: Long!
+    paidMinor: Long!
+    balanceAfterMinor: Long!
+}
+
+type Receipt {
+    "Download the PDF at /api/ledger/receipts/{allocationId}, or /api/ledger/parent/receipts/{allocationId}."
+    allocationId: ID!
+    "Null for money applied before receipts were numbered."
+    receiptNumber: String
+    amountMinor: Long!
+    paidAt: DateTime!
+    channel: String!
+    externalReference: String!
+    appliedAt: DateTime!
+    reversed: Boolean!
+}
+
+type SchoolClass {
+    id: ID!
+    name: String!
+}
+
+type ArrearsPage {
+    items: [ArrearsRow!]!
+    page: Int!
+    size: Int!
+    total: Long!
+    owedMinor: Long!
+}
+
+type ArrearsRow {
+    studentId: ID!
+    admissionNumber: String!
+    fullName: String!
+    className: String
+    balanceMinor: Long!
+    "When the oldest fee still unpaid was issued."
+    oldestUnpaidOn: Date
+    daysOwing: Int!
+    guardianName: String
+    guardianPhone: String
+}
+
+type AgeingBucket {
+    label: String!
+    fromDays: Int!
+    "Null for the open-ended last group."
+    toDays: Int
+    students: Int!
+    owedMinor: Long!
+}
+
+type MatchingStatistics {
+    from: Date!
+    to: Date!
+    payments: Int!
+    "Applied by the rules without a person."
+    automatic: Int!
+    byBursar: Int!
+    "Applied by a bursar who accepted the AI assistant's suggestion."
+    aiAssisted: Int!
+    waiting: Int!
+    refundRequested: Int!
+    "Payments the AI assistant made a suggestion for."
+    aiSuggested: Int!
+    automaticRate: Float!
+    "For payments a person placed, the median minutes from arrival to decision."
+    medianMinutesToDecision: Float
+}
+
+input AuditFilter {
+    action: String
+    from: DateTime
+    until: DateTime
+    search: String
+}
+
+type AuditPage {
+    items: [AuditEntry!]!
+    page: Int!
+    size: Int!
+    total: Long!
+}
+
+type AuditEntry {
+    id: ID!
+    occurredAt: DateTime!
+    actor: String!
+    actorName: String!
+    action: String!
+    "The action in words, such as Payment applied."
+    actionLabel: String!
+    subjectType: String!
+    subjectId: ID
+    summary: String!
+}
+
+type Child {
+    studentId: ID!
+    schoolName: String!
+    admissionNumber: String!
+    fullName: String!
+    className: String
+    balanceMinor: Long!
+    "Pay into this M-Pesa paybill with the admission number as the account."
+    paybill: String
+}
+
+type ChildDetail {
+    child: Child!
+    statement: [StatementLine!]!
+    receipts: [Receipt!]!
+}

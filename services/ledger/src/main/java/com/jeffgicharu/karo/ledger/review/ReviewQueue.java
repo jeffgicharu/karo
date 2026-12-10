@@ -93,6 +93,77 @@ public class ReviewQueue {
         return new QueuePage(items, page, size, total, waitingMinor);
     }
 
+    /**
+     * Every payment the school received, newest first, filtered. Dates are Nairobi days, {@code to} inclusive;
+     * {@code search} matches the provider reference, what the payer typed, or the payer's name.
+     */
+    @Transactional(readOnly = true)
+    public PaymentPage search(UUID schoolId, PaymentFilter filter, int page, int size) {
+        var where = new StringBuilder(" where school_id = :school");
+        var params = new java.util.HashMap<String, Object>();
+        params.put("school", schoolId);
+        if (filter.status() != null && !filter.status().isBlank()) {
+            where.append(" and status = :status");
+            params.put("status", filter.status());
+        }
+        if (filter.channel() != null && !filter.channel().isBlank()) {
+            where.append(" and channel = :channel");
+            params.put("channel", filter.channel());
+        }
+        if (filter.from() != null) {
+            where.append(" and paid_at >= :from");
+            params.put(
+                    "from",
+                    java.sql.Timestamp.from(filter.from().atStartOfDay(NAIROBI).toInstant()));
+        }
+        if (filter.to() != null) {
+            where.append(" and paid_at < :until");
+            params.put(
+                    "until",
+                    java.sql.Timestamp.from(
+                            filter.to().plusDays(1).atStartOfDay(NAIROBI).toInstant()));
+        }
+        if (filter.search() != null && !filter.search().isBlank()) {
+            where.append(" and (external_reference ilike :search or account_reference ilike :search"
+                    + " or payer_name ilike :search or narrative ilike :search)");
+            params.put(
+                    "search",
+                    "%"
+                            + filter.search()
+                                    .trim()
+                                    .replace("\\", "\\\\")
+                                    .replace("%", "\\%")
+                                    .replace("_", "\\_") + "%");
+        }
+        long total = jdbc.sql("select count(*) from payment" + where)
+                .params(params)
+                .query(Long.class)
+                .single();
+        long receivedMinor = jdbc.sql("select coalesce(sum(amount_minor), 0) from payment" + where)
+                .params(params)
+                .query(Long.class)
+                .single();
+        params.put("size", size);
+        params.put("offset", (long) page * size);
+        List<PaymentSummary> items = jdbc.sql(
+                        PAYMENT_SELECT + where + " order by paid_at desc, id limit :size offset :offset")
+                .params(params)
+                .query((rs, n) -> summary(rs))
+                .list();
+        return new PaymentPage(items, page, size, total, receivedMinor);
+    }
+
+    private static final java.time.ZoneId NAIROBI = java.time.ZoneId.of("Africa/Nairobi");
+
+    /** Every filter is optional. */
+    public record PaymentFilter(
+            String status, String channel, java.time.LocalDate from, java.time.LocalDate to, String search) {
+        public static final PaymentFilter NONE = new PaymentFilter(null, null, null, null, null);
+    }
+
+    /** @param receivedMinor the total of every payment matching the filter, not just this page */
+    public record PaymentPage(List<PaymentSummary> items, int page, int size, long total, long receivedMinor) {}
+
     @Transactional(readOnly = true)
     public PaymentDetail payment(UUID schoolId, UUID paymentId) {
         PaymentSummary summary = jdbc.sql(PAYMENT_SELECT + " where school_id = :school and id = :id")
@@ -104,7 +175,7 @@ public class ReviewQueue {
                 .withSuggestions(suggestions.active(schoolId, paymentId));
         List<AllocationView> allocations = jdbc.sql("""
                         select a.id, a.student_id, s.admission_number, s.full_name, a.amount_minor, a.method, a.confidence,
-                               a.reason, a.decided_by, a.decided_at, a.reversed_at
+                               a.reason, a.decided_by, a.decided_at, a.reversed_at, a.receipt_number
                         from payment_allocation a join student s on s.id = a.student_id
                         where a.school_id = :school and a.payment_id = :payment
                         order by a.decided_at
@@ -126,7 +197,8 @@ public class ReviewQueue {
                         rs.getTimestamp("decided_at").toInstant(),
                         rs.getTimestamp("reversed_at") == null
                                 ? null
-                                : rs.getTimestamp("reversed_at").toInstant()))
+                                : rs.getTimestamp("reversed_at").toInstant(),
+                        rs.getString("receipt_number")))
                 .list();
         List<DecisionView> decisions = jdbc.sql("""
                         select action, reason, decided_by, decided_at from payment_decision
@@ -385,7 +457,8 @@ public class ReviewQueue {
             String reason,
             String decidedBy,
             Instant decidedAt,
-            Instant reversedAt) {}
+            Instant reversedAt,
+            String receiptNumber) {}
 
     public record DecisionView(String action, String reason, String decidedBy, Instant decidedAt) {}
 
