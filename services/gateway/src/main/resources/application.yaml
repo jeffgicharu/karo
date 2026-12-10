@@ -6,32 +6,60 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
-  cloud:
-    gateway:
-      server:
-        webmvc:
-          # Only the paths listed here reach internal services. Their actuator endpoints never do.
-          routes:
-            - id: mpesa-callbacks
-              uri: ${KARO_INTAKE_URL:http://localhost:9110}
-              predicates:
-                - Path=/api/intake/c2b/**
-                - Method=POST
-              filters:
-                - StripPrefix=2
+  autoconfigure:
+    # The gateway issues tokens and runs its own session-based security; the services' resource-server
+    # set-up does not apply here.
+    exclude: com.jeffgicharu.karo.security.ServiceSecurityAutoConfiguration
+  datasource:
+    url: jdbc:postgresql://${KARO_DB_HOST:localhost}:${KARO_DB_PORT:15432}/${KARO_DB_NAME:karo}
+    username: ${KARO_GATEWAY_DB_USER:karo_gateway}
+    password: ${KARO_GATEWAY_DB_PASSWORD:karo_gateway}
+    hikari:
+      schema: ${KARO_GATEWAY_DB_SCHEMA:karo_gateway}
+      maximum-pool-size: 5
+      minimum-idle: 1
+  flyway:
+    schemas: ${KARO_GATEWAY_DB_SCHEMA:karo_gateway}
+  data:
+    redis:
+      host: ${KARO_REDIS_HOST:localhost}
+      port: ${KARO_REDIS_PORT:6379}
+  http:
+    clients:
+      # Apache HttpClient pools connections to the services and streams bodies of any length.
+      imperative:
+        factory: http-components
+      connect-timeout: 2s
+      read-timeout: 30s
+  session:
+    timeout: 12h
+    redis:
+      namespace: karo:session
 
 karo:
+  gateway:
+    issuer: ${KARO_ISSUER:http://localhost:9100}
+    signing-key: ${KARO_JWT_SIGNING_KEY:}
+  services:
+    intake: ${KARO_INTAKE_URL:http://localhost:9110}
+    ledger: ${KARO_LEDGER_URL:http://localhost:9120}
+    notify: ${KARO_NOTIFY_URL:http://localhost:9130}
+  session:
+    secure-cookie: ${KARO_SECURE_COOKIES:false}
+  demo:
+    enabled: ${KARO_DEMO_ENABLED:true}
+    school-id: e01a0289-c0aa-4a64-baa3-51eb72aadfec
   status:
     services:
       - id: intake
         name: Payment intake
-        health-url: ${KARO_INTAKE_URL:http://localhost:9110}/actuator/health
+        health-url: ${karo.services.intake}/actuator/health
       - id: ledger
         name: Ledger and matching
-        health-url: ${KARO_LEDGER_URL:http://localhost:9120}/actuator/health
+        health-url: ${karo.services.ledger}/actuator/health
       - id: notify
         name: Parent notifications
-        health-url: ${KARO_NOTIFY_URL:http://localhost:9130}/actuator/health
+        health-url: ${karo.services.notify}/actuator/health
 
 server:
   port: ${PORT:9100}

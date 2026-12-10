@@ -26,6 +26,7 @@ boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdb
 boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 boot-starter-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
 boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
+boot-starter-session-data-redis = { module = "org.springframework.boot:spring-boot-starter-session-data-redis" }
 boot-starter-security = { module = "org.springframework.boot:spring-boot-starter-security" }
 boot-starter-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
 boot-starter-oauth2-authorization-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-authorization-server" }
@@ -37,6 +38,7 @@ spring-cloud-gateway-webmvc = { module = "org.springframework.cloud:spring-cloud
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
 micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
+httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5" }
 springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 
 # Testing

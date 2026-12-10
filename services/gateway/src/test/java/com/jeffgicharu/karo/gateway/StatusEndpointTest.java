@@ -4,6 +4,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jeffgicharu.karo.testing.PostgresContainer;
+import com.jeffgicharu.karo.testing.RedisContainer;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -13,12 +15,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import({PostgresContainer.class, RedisContainer.class})
 class StatusEndpointTest {
 
     static final HttpServer healthyIntake = start();
@@ -59,7 +63,7 @@ class StatusEndpointTest {
 
     @Test
     void doesNotExposeInternalActuatorEndpointsThroughTheIntakeRoute() throws Exception {
-        mvc.perform(get("/api/intake/actuator/health")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/intake/actuator/health")).andExpect(status().is4xxClientError());
     }
 
     @AfterAll
