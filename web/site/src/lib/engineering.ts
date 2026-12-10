@@ -116,11 +116,13 @@ export function loadTest(): LoadTest | undefined {
 }
 
 async function json(url: string): Promise<unknown> {
+  // GitHub refuses unauthenticated calls from busy CI runners; the workflow's own read-only token avoids that.
+  // It goes only to api.github.com and never into the page.
+  const token = process.env["GITHUB_TOKEN"];
+  const headers: Record<string, string> = { Accept: "application/json", "User-Agent": "karo-site-build" };
+  if (token && url.startsWith("https://api.github.com/")) headers["Authorization"] = `Bearer ${token}`;
   try {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json", "User-Agent": "karo-site-build" },
-      signal: AbortSignal.timeout(6000),
-    });
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(6000) });
     return response.ok ? await response.json() : undefined;
   } catch {
     return undefined;

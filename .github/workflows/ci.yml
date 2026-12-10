@@ -84,6 +84,10 @@ jobs:
     name: Build the website
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The engineering page reads the last CI result from GitHub's API while the site is built.
+    permissions:
+      contents: read
+      actions: read
     defaults:
       run:
         working-directory: web
@@ -99,6 +103,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
 
       - name: Type-check and build
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run build
 
       - name: Keep the built site for the release
