@@ -1,0 +1,96 @@
+<button class="theme-toggle" type="button" data-theme-toggle aria-label="Use dark theme" title="Change theme">
+  <svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"></path>
+  </svg>
+  <svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="4.2"></circle>
+    <path
+      d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"
+    ></path>
+  </svg>
+</button>
+
+<script>
+  const root = document.documentElement;
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function effectiveTheme(): "light" | "dark" {
+    const chosen = root.dataset["theme"];
+    if (chosen === "light" || chosen === "dark") return chosen;
+    return media.matches ? "dark" : "light";
+  }
+
+  function sync(button: HTMLButtonElement) {
+    const next = effectiveTheme() === "dark" ? "light" : "dark";
+    button.setAttribute("aria-label", `Use ${next} theme`);
+  }
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")) {
+    sync(button);
+    button.addEventListener("click", () => {
+      const next = effectiveTheme() === "dark" ? "light" : "dark";
+      root.dataset["theme"] = next;
+      try {
+        localStorage.setItem("karo-theme", next);
+      } catch {
+        // The choice then lasts only for this page view.
+      }
+      sync(button);
+    });
+    media.addEventListener("change", () => sync(button));
+  }
+</script>
+
+<style>
+  .theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 50%;
+    background: var(--paper-raised);
+    color: var(--ink);
+    cursor: pointer;
+    transition:
+      background-color 180ms ease,
+      transform 220ms var(--ease-out);
+  }
+
+  .theme-toggle:hover {
+    background: var(--paper-sunk);
+    transform: rotate(-12deg);
+  }
+
+  svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .theme-toggle__sun {
+    display: none;
+  }
+
+  :global(:root[data-theme="dark"]) .theme-toggle__sun {
+    display: block;
+  }
+
+  :global(:root[data-theme="dark"]) .theme-toggle__moon {
+    display: none;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme="light"])) .theme-toggle__sun {
+      display: block;
+    }
+
+    :global(:root:not([data-theme="light"])) .theme-toggle__moon {
+      display: none;
+    }
+  }
+</style>

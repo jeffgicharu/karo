@@ -1,0 +1,825 @@
+---
+import Base from "../layouts/Base.astro";
+import LedgerHero from "../components/LedgerHero.astro";
+import ArchitectureDiagram from "../components/ArchitectureDiagram.astro";
+
+const steps = [
+  {
+    title: "Arrives",
+    body: "M-⁠Pesa paybill confirmations land the moment a parent pays. Bank statements come in as files or through the bank's own statement feed, including the SOAP services many Kenyan banks still run.",
+    detail: "Retries and re-uploaded files are recognised and ignored.",
+  },
+  {
+    title: "Matched",
+    body: "An exact admission number is applied at once. Otherwise Karo weighs the guardian's phone, names, siblings and outstanding balances, and gives each match a confidence score.",
+    detail: "Below the threshold, a person decides. Karo explains its suggestion.",
+  },
+  {
+    title: "Booked",
+    body: "Every shilling is posted to a double-entry ledger per student. Entries must balance before they are saved, and nothing is ever edited: a correction is a new, reversing entry.",
+    detail: "Overpayments carry forward as credit.",
+  },
+  {
+    title: "Confirmed",
+    body: "The parent gets an SMS receipt with the new balance. Bursars see the day's collections and every unmatched payment, with who decided what and why.",
+    detail: "Reminders go out on schedule, outside quiet hours.",
+  },
+];
+
+const engineering = [
+  {
+    title: "Nothing lost, nothing counted twice",
+    body: "Each service saves its change and the event announcing it in one database transaction, and a relay publishes it to Kafka. Consumers remember what they have applied, so redelivery is harmless.",
+  },
+  {
+    title: "Built for the first week of term",
+    body: "Intake only records and announces payments, so it keeps up with a burst of notifications even while matching works through a backlog. If Kafka goes down, payments wait safely in the outbox.",
+  },
+  {
+    title: "Schools cannot see each other",
+    body: "Every service has its own database schema and login, with no rights to anyone else's tables. Every query is scoped to one school, and tests try to cross the line.",
+  },
+  {
+    title: "Books the database defends",
+    body: "Triggers refuse any edit to the journal and any entry whose debits and credits differ, even if application code is bypassed.",
+  },
+  {
+    title: "Tested against the real thing",
+    body: "Integration tests run on real PostgreSQL and Kafka in throwaway containers, not mocks, on every push.",
+  },
+  {
+    title: "Small enough to run anywhere",
+    body: "The whole platform, broker included, runs within 4 GB of memory. Every container has a hard limit, and real usage is measured on each release.",
+  },
+];
+
+const stack = [
+  "Java 21",
+  "Spring Boot 4.2",
+  "Spring Cloud Gateway",
+  "Apache Kafka 4",
+  "PostgreSQL 17",
+  "Flyway",
+  "Testcontainers",
+  "Docker",
+  "GitHub Actions",
+];
+---
+
+<Base
+  title="Karo · School fees, collected and reconciled"
+  description="Karo matches every M-⁠Pesa and bank payment to the right student, keeps a double-entry ledger per child and sends parents their receipts and balances by SMS."
+>
+  <section class="hero">
+    <div class="page hero__inner">
+      <div class="hero__copy">
+        <p class="eyebrow">School fees for Kenyan schools</p>
+        <h1 class="hero__title">Every shilling, matched to the <em>right child.</em></h1>
+        <p class="hero__lede">
+          At the start of term, parents pay thousands of fees in a few days with references like <q>fees</q>,
+          a sibling's name or just a phone number. Karo reads every M-⁠Pesa and bank payment as it lands,
+          works out which student it is for, and shows its reasoning.
+        </p>
+        <div class="hero__actions">
+          <a class="button button--primary" href="#how-it-works">
+            How a payment finds its student
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"
+              ><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg
+            >
+          </a>
+          <a class="button button--quiet" href="/status/">System status</a>
+        </div>
+      </div>
+      <div class="hero__ledger">
+        <LedgerHero />
+      </div>
+    </div>
+  </section>
+
+  <section class="problem" aria-labelledby="problem-title">
+    <div class="page">
+      <header class="section-head">
+        <p class="eyebrow"><span class="folio" aria-hidden="true">01</span>The first week of term</p>
+        <h2 id="problem-title">The money arrives in hours. Matching it takes weeks.</h2>
+      </header>
+      <div class="problem__grid">
+        <blockquote class="problem__quote">
+          <p>“I paid on the 3rd!”</p>
+          <footer>Every bursar, every term</footer>
+        </blockquote>
+        <div class="problem__points">
+          <article>
+            <h3>The bursar</h3>
+            <p>
+              Matches paybill and bank statements to students by hand, in spreadsheets, for weeks. A wrong admission
+              number or a sibling's name means detective work.
+            </p>
+          </article>
+          <article>
+            <h3>The parent</h3>
+            <p>
+              Can't see an up-to-date balance. Receipts come late, and a payment that was never matched looks like a
+              payment that was never made.
+            </p>
+          </article>
+          <article>
+            <h3>The head teacher</h3>
+            <p>
+              Can't tell who has paid, or how far the term's collection has got, without days of someone else's manual
+              work.
+            </p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how-it-works" class="flow" aria-labelledby="flow-title">
+    <div class="page">
+      <header class="section-head">
+        <p class="eyebrow"><span class="folio" aria-hidden="true">02</span>How it works</p>
+        <h2 id="flow-title">From a parent's phone to the school's books in seconds.</h2>
+      </header>
+      <ol class="flow__steps">
+        {
+          steps.map((step, index) => (
+            <li class="flow__step">
+              <span class="flow__number figures" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+              <p class="flow__detail">{step.detail}</p>
+            </li>
+          ))
+        }
+      </ol>
+
+      <div class="explain">
+        <div class="explain__intro">
+          <h3>Karo shows its working.</h3>
+          <p>
+            Bursars approve matches they understand. Every suggestion says what Karo saw and how sure it is, and every
+            decision is kept with who made it.
+          </p>
+        </div>
+        <article class="explain__card" aria-label="Example match explanation">
+          <header class="explain__head">
+            <span class="figures">KES 7,500.00</span>
+            <span class="explain__ref">Reference <q>fees</q> · 08:05</span>
+          </header>
+          <ol class="explain__evidence">
+            <li><span class="tick" aria-hidden="true"></span>The paying number belongs to Mary Kiprotich, Brian's guardian.</li>
+            <li><span class="tick" aria-hidden="true"></span>KES 7,500 is exactly what Brian still owes this term.</li>
+            <li><span class="cross" aria-hidden="true"></span>The reference names no student.</li>
+          </ol>
+          <footer class="explain__verdict">
+            <span>Brian Kiprotich · Grade 7 East</span>
+            <span class="explain__score figures">91% · applied</span>
+          </footer>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="parents" class="parents" aria-labelledby="parents-title">
+    <div class="page parents__inner">
+      <div>
+        <header class="section-head">
+          <p class="eyebrow"><span class="folio" aria-hidden="true">03</span>Parents</p>
+          <h2 id="parents-title">Parents see what the school sees.</h2>
+        </header>
+        <ul class="parents__list">
+          <li>A receipt by SMS within moments of paying, with the new balance.</li>
+          <li>Sign in with a phone number and a one-time code. No passwords to forget.</li>
+          <li>Each child's balance, full statement and PDF receipts on one screen.</li>
+          <li>The paybill and account number to use, so the next payment matches first time.</li>
+        </ul>
+      </div>
+      <div class="sms" role="img" aria-label="Example SMS receipt: Received KES 7,500.00 for Brian Kiprotich, admission number MA-2023-0157, at 08:05 on 6 January. Term 1 balance KES 0.00. Receipt R-0412, Mwangaza Academy.">
+        <p class="sms__from">MWANGAZA</p>
+        <p class="sms__bubble">
+          Received KES 7,500.00 for Brian Kiprotich (MA-2023-0157) on 06/01 at 08:05. Term 1 balance: KES 0.00.
+          Receipt R-0412. Thank you. Mwangaza Academy
+        </p>
+        <p class="sms__time figures">08:05</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="books" aria-labelledby="books-title">
+    <div class="page books__inner">
+      <header class="section-head">
+        <p class="eyebrow"><span class="folio" aria-hidden="true">04</span>Bookkeeping</p>
+        <h2 id="books-title">Books an auditor can trust.</h2>
+        <p class="section-lede">
+          Money is first booked as received, then applied to a student. The school can always see how much has arrived
+          that nobody has matched yet.
+        </p>
+      </header>
+      <div class="journal-wrap" role="region" aria-label="Journal entries for Brian's payment" tabindex="0">
+      <table class="journal">
+        <caption class="visually-hidden">The two journal entries for Brian's payment</caption>
+        <thead>
+          <tr>
+            <th scope="col">Entry</th>
+            <th scope="col">Account</th>
+            <th scope="col" class="num">Debit</th>
+            <th scope="col" class="num">Credit</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="journal__first">
+            <th scope="rowgroup" rowspan="2">Receipt</th>
+            <td>M-⁠Pesa paybill</td>
+            <td class="num figures">7,500.00</td>
+            <td class="num"></td>
+          </tr>
+          <tr>
+            <td class="journal__credit">Unapplied receipts</td>
+            <td class="num"></td>
+            <td class="num figures">7,500.00</td>
+          </tr>
+          <tr class="journal__first">
+            <th scope="rowgroup" rowspan="2">Allocation</th>
+            <td>Unapplied receipts</td>
+            <td class="num figures">7,500.00</td>
+            <td class="num"></td>
+          </tr>
+          <tr>
+            <td class="journal__credit">Fees: Brian Kiprotich</td>
+            <td class="num"></td>
+            <td class="num figures">7,500.00</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="engineering" class="engineering" aria-labelledby="engineering-title">
+    <div class="page">
+      <header class="section-head">
+        <p class="eyebrow"><span class="folio" aria-hidden="true">05</span>Engineering</p>
+        <h2 id="engineering-title">Engineered for the day everyone pays at once.</h2>
+      </header>
+      <div class="engineering__grid">
+        {
+          engineering.map((item) => (
+            <article class="engineering__item">
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+            </article>
+          ))
+        }
+      </div>
+
+      <div class="architecture">
+        <h3 class="architecture__title">How the pieces fit</h3>
+        <ArchitectureDiagram />
+      </div>
+
+      <ul class="stack" aria-label="Technology">
+        {stack.map((item) => <li>{item}</li>)}
+      </ul>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .eyebrow {
+    position: relative;
+    margin-bottom: var(--space-s);
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .section-head {
+    max-width: var(--measure);
+    margin-bottom: var(--space-xl);
+  }
+
+  .section-head h2 {
+    font-size: var(--step-3);
+  }
+
+  .section-lede {
+    margin-top: var(--space-m);
+    color: var(--ink-soft);
+    max-width: 52ch;
+  }
+
+  section {
+    padding-block: var(--space-2xl);
+  }
+
+  /* Hero */
+  .hero {
+    padding-block: var(--space-2xl) var(--space-3xl);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .hero__inner {
+    display: grid;
+    gap: var(--space-2xl);
+    align-items: center;
+  }
+
+  .hero__title {
+    font-size: var(--step-4);
+    font-weight: 450;
+    max-width: 14ch;
+  }
+
+  .hero__title em {
+    font-style: italic;
+    font-weight: 400;
+    background: linear-gradient(to top, var(--highlight) 0.32em, transparent 0.32em);
+    padding-inline: 0.06em;
+  }
+
+  .hero__lede {
+    margin-top: var(--space-l);
+    max-width: 48ch;
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+
+  .hero__lede q {
+    font-family: var(--font-figures);
+    font-size: 0.82em;
+    color: var(--ink);
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-s);
+    margin-top: var(--space-xl);
+  }
+
+  @media (min-width: 64rem) {
+    .hero__inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero__copy > * {
+      animation: rise 700ms var(--ease-out) both;
+    }
+
+    .hero__copy > :nth-child(2) {
+      animation-delay: 80ms;
+    }
+
+    .hero__copy > :nth-child(3) {
+      animation-delay: 160ms;
+    }
+
+    .hero__copy > :nth-child(4) {
+      animation-delay: 240ms;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+  }
+
+  /* Problem */
+  .problem__grid {
+    display: grid;
+    gap: var(--space-xl);
+  }
+
+  .problem__quote {
+    margin: 0;
+    padding-left: var(--space-l);
+    border-left: 3px solid var(--margin);
+  }
+
+  .problem__quote p {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: var(--step-3);
+    line-height: 1.1;
+  }
+
+  .problem__quote footer {
+    margin-top: var(--space-s);
+    color: var(--ink-faint);
+    font-size: var(--step--1);
+  }
+
+  .problem__points {
+    display: grid;
+    gap: var(--space-l);
+  }
+
+  .problem__points h3,
+  .engineering__item h3 {
+    font-size: var(--step-1);
+    margin-bottom: var(--space-xs);
+  }
+
+  .problem__points p,
+  .engineering__item p {
+    color: var(--ink-soft);
+  }
+
+  @media (min-width: 56rem) {
+    .problem__grid {
+      grid-template-columns: 0.8fr 1.6fr;
+      align-items: start;
+    }
+
+    .problem__points {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  /* Flow */
+  .flow {
+    background: var(--paper-sunk);
+    border-block: 1px solid var(--rule);
+  }
+
+  .flow__steps {
+    display: grid;
+    gap: var(--space-l);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .flow__step {
+    position: relative;
+    padding: var(--space-l);
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-strong);
+    border-top: 3px solid var(--ink);
+    border-radius: var(--radius);
+  }
+
+  .flow__number {
+    display: block;
+    margin-bottom: var(--space-s);
+    color: var(--margin);
+  }
+
+  .flow__step h3 {
+    font-size: var(--step-2);
+    margin-bottom: var(--space-s);
+  }
+
+  .flow__step p {
+    color: var(--ink-soft);
+    font-size: 0.97rem;
+  }
+
+  .flow__detail {
+    margin-top: var(--space-s);
+    padding-top: var(--space-s);
+    border-top: 1px dashed var(--rule-strong);
+    font-size: var(--step--1) !important;
+    color: var(--ink) !important;
+  }
+
+  @media (min-width: 48rem) {
+    .flow__steps {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 76rem) {
+    .flow__steps {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  .explain {
+    display: grid;
+    gap: var(--space-xl);
+    align-items: center;
+    margin-top: var(--space-2xl);
+  }
+
+  .explain__intro h3 {
+    font-size: var(--step-2);
+    margin-bottom: var(--space-s);
+  }
+
+  .explain__intro p {
+    color: var(--ink-soft);
+    max-width: 44ch;
+  }
+
+  .explain__card {
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-strong);
+    border-radius: 0.6rem;
+    padding: var(--space-l);
+    box-shadow: 0 18px 40px -30px color-mix(in srgb, var(--ink) 50%, transparent);
+  }
+
+  .explain__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    padding-bottom: var(--space-s);
+    border-bottom: 1px solid var(--rule);
+    font-weight: 600;
+  }
+
+  .explain__ref {
+    color: var(--ink-soft);
+    font-weight: 400;
+    font-size: var(--step--1);
+  }
+
+  .explain__evidence {
+    display: grid;
+    gap: var(--space-s);
+    margin: var(--space-m) 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .explain__evidence li {
+    display: grid;
+    grid-template-columns: 1.4rem 1fr;
+    gap: var(--space-xs);
+    align-items: start;
+    font-size: 0.97rem;
+  }
+
+  .tick,
+  .cross {
+    position: relative;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.25rem;
+    border-radius: 50%;
+  }
+
+  .tick {
+    background: var(--credit-wash);
+    box-shadow: inset 0 0 0 1.5px var(--credit);
+  }
+
+  .tick::after {
+    content: "";
+    position: absolute;
+    left: 0.36rem;
+    top: 0.2rem;
+    width: 0.28rem;
+    height: 0.52rem;
+    border: solid var(--credit);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  .cross {
+    box-shadow: inset 0 0 0 1.5px var(--ink-faint);
+  }
+
+  .cross::after {
+    content: "";
+    position: absolute;
+    left: 0.28rem;
+    top: 0.5rem;
+    width: 0.55rem;
+    height: 2px;
+    background: var(--ink-faint);
+  }
+
+  .explain__verdict {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    padding-top: var(--space-s);
+    border-top: 2px solid var(--credit);
+    font-family: var(--font-display);
+    font-size: var(--step-1);
+  }
+
+  .explain__score {
+    align-self: center;
+    color: var(--credit);
+    font-weight: 600;
+  }
+
+  @media (min-width: 56rem) {
+    .explain {
+      grid-template-columns: 1fr 1.1fr;
+    }
+  }
+
+  /* Parents */
+  .parents__inner {
+    display: grid;
+    gap: var(--space-2xl);
+    align-items: center;
+  }
+
+  .parents__list {
+    display: grid;
+    gap: var(--space-m);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 50ch;
+  }
+
+  .parents__list li {
+    padding-left: var(--space-l);
+    border-left: 2px solid var(--rule-strong);
+    color: var(--ink-soft);
+  }
+
+  .sms {
+    justify-self: center;
+    width: min(100%, 22rem);
+    padding: var(--space-l);
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-strong);
+    border-radius: 1.6rem;
+    box-shadow: 0 30px 60px -36px color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+
+  .sms__from {
+    margin-bottom: var(--space-s);
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: var(--ink-faint);
+  }
+
+  .sms__bubble {
+    padding: var(--space-m);
+    background: var(--paper-sunk);
+    border-radius: 1.1rem 1.1rem 1.1rem 0.3rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .sms__time {
+    margin-top: var(--space-xs);
+    color: var(--ink-faint);
+  }
+
+  @media (min-width: 56rem) {
+    .parents__inner {
+      grid-template-columns: 1.2fr 1fr;
+    }
+  }
+
+  /* Books */
+  .books {
+    border-block: 1px solid var(--rule);
+  }
+
+  .books__inner {
+    display: grid;
+    gap: var(--space-xl);
+    align-items: start;
+  }
+
+  .journal-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .journal {
+    width: 100%;
+    min-width: 19rem;
+    border-collapse: collapse;
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-strong);
+    font-size: 0.95rem;
+  }
+
+  .journal th,
+  .journal td {
+    padding: 0.6rem 0.55rem;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+  }
+
+  .journal thead th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    border-bottom: 2px solid var(--margin);
+  }
+
+  .journal tbody th {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.05rem;
+    vertical-align: top;
+  }
+
+  .journal__first > * {
+    border-top: 1px solid var(--rule-strong);
+  }
+
+  .journal__credit {
+    padding-left: 1.4rem !important;
+  }
+
+  @media (max-width: 40rem) {
+    .journal {
+      font-size: 0.84rem;
+    }
+
+    .journal .figures {
+      font-size: 0.78em;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .journal th,
+    .journal td {
+      padding: 0.7rem var(--space-m);
+    }
+
+    .journal__credit {
+      padding-left: calc(var(--space-m) + 1.5rem) !important;
+    }
+  }
+
+  .num {
+    text-align: right !important;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 64rem) {
+    .books__inner {
+      grid-template-columns: 1fr 1.2fr;
+    }
+  }
+
+  /* Engineering */
+  .engineering__grid {
+    display: grid;
+    gap: var(--space-xl) var(--space-l);
+  }
+
+  .engineering__item {
+    padding-top: var(--space-m);
+    border-top: 1px solid var(--rule-strong);
+  }
+
+  @media (min-width: 48rem) {
+    .engineering__grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 72rem) {
+    .engineering__grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .architecture {
+    margin-top: var(--space-2xl);
+  }
+
+  .architecture__title {
+    font-size: var(--step-2);
+    margin-bottom: var(--space-l);
+  }
+
+  .stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin: var(--space-xl) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stack li {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    font-family: var(--font-figures);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+</style>

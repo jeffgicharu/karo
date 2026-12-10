@@ -1,0 +1,264 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="System status · Karo"
+  description="Live status of Karo's payment intake, ledger, notifications, database and event streaming."
+  current="status"
+>
+  <section class="status">
+    <div class="page">
+      <p class="eyebrow">System status</p>
+      <h1 class="status__title">Is Karo taking payments right now?</h1>
+
+      <div class="status__summary" data-state="loading" aria-live="polite" data-summary>
+        <span class="status__lamp" aria-hidden="true"></span>
+        <div>
+          <p class="status__headline" data-headline>Checking every component…</p>
+          <p class="status__checked" data-checked></p>
+        </div>
+      </div>
+
+      <noscript>
+        <p class="status__noscript">This page needs JavaScript to check the live status.</p>
+      </noscript>
+
+      <ul class="components" data-components aria-label="Components"></ul>
+
+      <p class="status__note">
+        Checks run against each service's own health endpoint every 15 seconds. This page refreshes itself every 30
+        seconds.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  interface Component {
+    id: string;
+    name: string;
+    status: "up" | "down" | "unknown";
+    latencyMs: number | null;
+  }
+
+  interface Report {
+    status: "operational" | "degraded" | "down";
+    checkedAt: string;
+    components: Component[];
+  }
+
+  const summary = document.querySelector<HTMLElement>("[data-summary]")!;
+  const headline = document.querySelector<HTMLElement>("[data-headline]")!;
+  const checked = document.querySelector<HTMLElement>("[data-checked]")!;
+  const list = document.querySelector<HTMLUListElement>("[data-components]")!;
+
+  const headlines: Record<Report["status"] | "unreachable", string> = {
+    operational: "All systems operational",
+    degraded: "Some components are down",
+    down: "Karo is down",
+    unreachable: "Karo's API is not responding",
+  };
+
+  const labels: Record<Component["status"], string> = {
+    up: "Operational",
+    down: "Down",
+    unknown: "Unknown",
+  };
+
+  const time = new Intl.DateTimeFormat("en-KE", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZone: "Africa/Nairobi",
+    timeZoneName: "short",
+  });
+
+  function render(report: Report) {
+    summary.dataset["state"] = report.status;
+    headline.textContent = headlines[report.status];
+    checked.textContent = `Last checked ${time.format(new Date(report.checkedAt))}`;
+    list.replaceChildren(
+      ...report.components.map((component) => {
+        const item = document.createElement("li");
+        item.className = "component";
+        item.dataset["state"] = component.status;
+
+        const name = document.createElement("span");
+        name.className = "component__name";
+        name.textContent = component.name;
+
+        const state = document.createElement("span");
+        state.className = "component__state";
+        state.textContent = labels[component.status];
+
+        const latency = document.createElement("span");
+        latency.className = "component__latency figures";
+        latency.textContent = component.latencyMs === null ? "" : `${component.latencyMs} ms`;
+
+        item.append(name, latency, state);
+        return item;
+      }),
+    );
+  }
+
+  async function refresh() {
+    try {
+      const response = await fetch("/api/status", { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      render((await response.json()) as Report);
+    } catch {
+      summary.dataset["state"] = "down";
+      headline.textContent = headlines.unreachable;
+      checked.textContent = `Tried at ${time.format(new Date())}`;
+    }
+  }
+
+  refresh();
+  setInterval(() => {
+    if (document.visibilityState === "visible") refresh();
+  }, 30_000);
+</script>
+
+<style>
+  .status {
+    padding-block: var(--space-2xl);
+    min-height: 70vh;
+  }
+
+  .eyebrow {
+    margin-bottom: var(--space-s);
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .status__title {
+    font-size: var(--step-3);
+    max-width: 20ch;
+  }
+
+  .status__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    max-width: 44rem;
+    margin-top: var(--space-xl);
+    padding: var(--space-l);
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-strong);
+    border-left: 6px solid var(--state, var(--rule-strong));
+    border-radius: var(--radius);
+  }
+
+  .status__summary[data-state="operational"] {
+    --state: var(--credit);
+  }
+
+  .status__summary[data-state="degraded"] {
+    --state: var(--attention);
+  }
+
+  .status__summary[data-state="down"] {
+    --state: var(--margin);
+  }
+
+  .status__lamp {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--state, var(--rule-strong));
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--state, var(--rule-strong)) 22%, transparent);
+  }
+
+  .status__summary[data-state="loading"] .status__lamp {
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+
+  .status__headline {
+    font-family: var(--font-display);
+    font-size: var(--step-2);
+    line-height: 1.2;
+  }
+
+  .status__checked {
+    color: var(--ink-faint);
+    font-size: var(--step--1);
+  }
+
+  .status__noscript {
+    margin-top: var(--space-l);
+    color: var(--margin);
+  }
+
+  .components {
+    max-width: 44rem;
+    margin: var(--space-xl) 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--rule-strong);
+  }
+
+  .components :global(.component) {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: var(--space-m);
+    align-items: center;
+    min-height: 3.5rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .components :global(.component__name) {
+    font-weight: 500;
+  }
+
+  .components :global(.component__latency) {
+    color: var(--ink-faint);
+  }
+
+  .components :global(.component__state) {
+    min-width: 7.5rem;
+    text-align: right;
+    font-size: var(--step--1);
+    font-weight: 600;
+  }
+
+  .components :global(.component__state)::before {
+    content: "";
+    display: inline-block;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-right: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 0.08em;
+  }
+
+  .components :global(.component[data-state="up"] .component__state) {
+    color: var(--credit);
+  }
+
+  .components :global(.component[data-state="down"] .component__state) {
+    color: var(--margin);
+  }
+
+  .components :global(.component[data-state="unknown"] .component__state) {
+    color: var(--ink-faint);
+  }
+
+  .status__note {
+    max-width: 44rem;
+    margin-top: var(--space-l);
+    color: var(--ink-faint);
+    font-size: var(--step--1);
+  }
+
+  @keyframes breathe {
+    50% {
+      opacity: 0.4;
+    }
+  }
+</style>

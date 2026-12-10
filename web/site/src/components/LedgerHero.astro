@@ -1,0 +1,400 @@
+---
+interface Row {
+  time: string;
+  typed: string;
+  amount: string;
+  student: string;
+  detail: string;
+  verdict: "exact" | "rule" | "review" | "open";
+  verdictLabel: string;
+}
+
+const rows: Row[] = [
+  {
+    time: "08:02",
+    typed: "MA-2023-0142",
+    amount: "15,000.00",
+    student: "Achieng Otieno",
+    detail: "Grade 7 East",
+    verdict: "exact",
+    verdictLabel: "Exact",
+  },
+  {
+    time: "08:05",
+    typed: "fees",
+    amount: "7,500.00",
+    student: "Brian Kiprotich",
+    detail: "Guardian's phone, and the amount clears his balance",
+    verdict: "rule",
+    verdictLabel: "91%",
+  },
+  {
+    time: "08:11",
+    typed: "219 halima",
+    amount: "22,000.00",
+    student: "Halima Abdi",
+    detail: "Admission number ends 0219; first name matches",
+    verdict: "rule",
+    verdictLabel: "88%",
+  },
+  {
+    time: "08:14",
+    typed: "mwangi kids",
+    amount: "24,000.00",
+    student: "Faith and Kevin Mwangi",
+    detail: "Suggested split between siblings; the bursar approves",
+    verdict: "review",
+    verdictLabel: "Review",
+  },
+  {
+    time: "08:20",
+    typed: "FEES TERM 1",
+    amount: "30,000.00",
+    student: "Not matched yet",
+    detail: "Waiting in the bursar's queue with the payer's details",
+    verdict: "open",
+    verdictLabel: "Queue",
+  },
+];
+---
+
+<figure class="ledger" aria-labelledby="ledger-caption">
+  <div class="ledger__head">
+    <p id="ledger-caption" class="ledger__caption">
+      Paybill <span class="figures">600980</span>
+      <span class="ledger__date">first morning of term</span>
+    </p>
+    <p class="ledger__live" aria-hidden="true"><span class="ledger__pulse"></span>Live</p>
+  </div>
+  <div class="ledger__table" role="table" aria-describedby="ledger-caption">
+    <div class="ledger__row ledger__row--labels" role="row">
+      <span role="columnheader">Time</span>
+      <span role="columnheader">Parent typed</span>
+      <span role="columnheader" class="ledger__amount">KES</span>
+      <span role="columnheader">Matched to</span>
+    </div>
+    {
+      rows.map((row) => (
+        <div class={`ledger__row ledger__row--${row.verdict}`} role="row">
+          <span role="cell" class="ledger__time figures">
+            {row.time}
+          </span>
+          <span role="cell" class="ledger__typed">
+            <q>{row.typed}</q>
+          </span>
+          <span role="cell" class="ledger__amount figures">
+            {row.amount}
+          </span>
+          <span role="cell" class="ledger__match">
+            <span class="ledger__student">{row.student}</span>
+            <span class="ledger__detail">{row.detail}</span>
+            <span class={`ledger__verdict ledger__verdict--${row.verdict}`}>{row.verdictLabel}</span>
+          </span>
+        </div>
+      ))
+    }
+  </div>
+  <figcaption class="ledger__note">
+    Illustration with invented names. Percentages are Karo's confidence in each match.
+  </figcaption>
+</figure>
+
+<style>
+  .ledger {
+    margin: 0;
+    background: var(--paper-raised);
+    border: 1px solid var(--rule-strong);
+    border-radius: 0.6rem;
+    box-shadow:
+      0 1px 0 var(--rule),
+      0 24px 48px -28px color-mix(in srgb, var(--ink) 45%, transparent);
+    overflow: hidden;
+  }
+
+  .ledger__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-m);
+    padding: var(--space-s) var(--space-l);
+    border-bottom: 2px solid var(--margin);
+  }
+
+  .ledger__caption {
+    font-weight: 600;
+    font-size: var(--step--1);
+  }
+
+  .ledger__date {
+    margin-left: var(--space-xs);
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 400;
+    color: var(--ink-faint);
+  }
+
+  .ledger__live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--credit);
+  }
+
+  .ledger__pulse {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--credit);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  .ledger__row {
+    display: grid;
+    grid-template-columns: 3.2rem 1fr auto;
+    grid-template-areas:
+      "time typed amount"
+      "match match match";
+    column-gap: var(--space-s);
+    row-gap: 0.15rem;
+    align-items: baseline;
+    padding: var(--space-s) var(--space-l);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .ledger__row--labels {
+    display: none;
+  }
+
+  .ledger__time {
+    grid-area: time;
+    color: var(--ink-faint);
+  }
+
+  .ledger__typed {
+    grid-area: typed;
+    font-family: var(--font-figures);
+    font-size: 0.76rem;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .ledger__typed q {
+    quotes: "“" "”";
+  }
+
+  .ledger__amount {
+    grid-area: amount;
+    text-align: right;
+    font-weight: 500;
+  }
+
+  .ledger__match {
+    grid-area: match;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: var(--space-s);
+    align-items: start;
+    padding-top: 0.2rem;
+  }
+
+  .ledger__student {
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .ledger__detail {
+    grid-column: 1;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    color: var(--ink-soft);
+  }
+
+  .ledger__verdict {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-width: 4.2rem;
+    padding: 0.3rem 0.5rem;
+    border: 1.5px solid currentColor;
+    border-radius: 0.3rem;
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    transform: rotate(-4deg);
+  }
+
+  .ledger__verdict--exact,
+  .ledger__verdict--rule {
+    color: var(--credit);
+    background: var(--credit-wash);
+  }
+
+  .ledger__verdict--review {
+    color: var(--attention);
+    background: var(--attention-wash);
+  }
+
+  .ledger__verdict--open {
+    color: var(--margin);
+    background: transparent;
+    border-style: dashed;
+  }
+
+  .ledger__row--open .ledger__student {
+    font-style: italic;
+    color: var(--ink-soft);
+  }
+
+  .ledger__note {
+    padding: var(--space-s) var(--space-l);
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+  }
+
+  @media (min-width: 40rem) {
+    .ledger__row {
+      grid-template-columns: 3.2rem minmax(8.6rem, 0.9fr) 6rem minmax(0, 1.5fr);
+      grid-template-areas: "time typed amount match";
+      min-height: 4.6rem;
+      align-items: center;
+    }
+
+    .ledger__row--labels {
+      display: grid;
+      min-height: 0;
+      padding-block: var(--space-xs);
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ink-faint);
+      background: var(--paper-raised);
+    }
+
+    .ledger__row--labels > :nth-child(1) {
+      grid-area: time;
+    }
+
+    .ledger__row--labels > :nth-child(2) {
+      grid-area: typed;
+    }
+
+    .ledger__row--labels > :nth-child(3) {
+      grid-area: amount;
+    }
+
+    .ledger__row--labels > :nth-child(4) {
+      grid-area: match;
+    }
+
+    .ledger__match {
+      padding-top: 0;
+    }
+  }
+
+  /* Payments arrive one by one; each match is written in a moment later and stamped. */
+  @media (prefers-reduced-motion: no-preference) {
+    .ledger__row:not(.ledger__row--labels) {
+      animation: arrive 520ms var(--ease-out) both;
+    }
+
+    .ledger__student,
+    .ledger__detail {
+      animation: write 600ms var(--ease-out) both;
+    }
+
+    .ledger__verdict {
+      animation: stamp 360ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+    }
+
+    .ledger__row:nth-child(2) {
+      animation-delay: 300ms;
+    }
+    .ledger__row:nth-child(2) :is(.ledger__student, .ledger__detail) {
+      animation-delay: 800ms;
+    }
+    .ledger__row:nth-child(2) .ledger__verdict {
+      animation-delay: 1200ms;
+    }
+
+    .ledger__row:nth-child(3) {
+      animation-delay: 900ms;
+    }
+    .ledger__row:nth-child(3) :is(.ledger__student, .ledger__detail) {
+      animation-delay: 1500ms;
+    }
+    .ledger__row:nth-child(3) .ledger__verdict {
+      animation-delay: 1950ms;
+    }
+
+    .ledger__row:nth-child(4) {
+      animation-delay: 1500ms;
+    }
+    .ledger__row:nth-child(4) :is(.ledger__student, .ledger__detail) {
+      animation-delay: 2200ms;
+    }
+    .ledger__row:nth-child(4) .ledger__verdict {
+      animation-delay: 2650ms;
+    }
+
+    .ledger__row:nth-child(5) {
+      animation-delay: 2100ms;
+    }
+    .ledger__row:nth-child(5) :is(.ledger__student, .ledger__detail) {
+      animation-delay: 2900ms;
+    }
+    .ledger__row:nth-child(5) .ledger__verdict {
+      animation-delay: 3350ms;
+    }
+
+    .ledger__row:nth-child(6) {
+      animation-delay: 2700ms;
+    }
+    .ledger__row:nth-child(6) :is(.ledger__student, .ledger__detail) {
+      animation-delay: 3500ms;
+    }
+    .ledger__row:nth-child(6) .ledger__verdict {
+      animation-delay: 3950ms;
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-0.6rem);
+    }
+  }
+
+  @keyframes write {
+    from {
+      opacity: 0;
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      opacity: 1;
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: rotate(-4deg) scale(1.8);
+    }
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+</style>

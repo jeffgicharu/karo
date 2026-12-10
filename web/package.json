@@ -1,0 +1,16 @@
+{
+  "name": "karo-web",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "site"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace site",
+    "check": "npm run check --workspace site",
+    "dev": "npm run dev --workspace site"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

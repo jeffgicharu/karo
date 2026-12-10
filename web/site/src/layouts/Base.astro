@@ -1,0 +1,205 @@
+---
+import "@fontsource-variable/newsreader/opsz.css";
+import "@fontsource-variable/newsreader/opsz-italic.css";
+import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/martian-mono";
+import "../styles/global.css";
+import ThemeToggle from "../components/ThemeToggle.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  current?: "home" | "status";
+}
+
+const { title, description, current = "home" } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const nav = [
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#parents", label: "Parents" },
+  { href: "/#engineering", label: "Engineering" },
+  { href: "/status/", label: "Status", key: "status" },
+];
+---
+
+<!doctype html>
+<html lang="en-KE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1522" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <script src="/theme.js" is:inline></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="page site-header__inner">
+        <a class="wordmark" href="/" aria-label="Karo, home">
+          <span class="wordmark__name">Karo</span>
+          <span class="wordmark__gloss" aria-hidden="true">school fees, reconciled</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <ul>
+            {
+              nav.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={item.key === current ? "page" : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <ThemeToggle />
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="page site-footer__inner">
+        <p class="site-footer__promise">
+          Karo never holds or moves money. Parents pay the school's own paybill or bank account; Karo reads the
+          notifications, keeps the books and tells parents what arrived.
+        </p>
+        <div class="site-footer__meta">
+          <p>Built in Nairobi by <a href="https://jeffgicharu.com">Jeff Gicharu</a>.</p>
+          <p>Every school, student and payment on this site is invented.</p>
+          <p><a href="/status/">System status</a></p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(10px) saturate(1.2);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-l);
+    min-height: 4.25rem;
+  }
+
+  .wordmark {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-s);
+    text-decoration: none;
+    margin-right: auto;
+  }
+
+  .wordmark__name {
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .wordmark__gloss {
+    display: none;
+    font-family: var(--font-display);
+    font-style: italic;
+    color: var(--ink-faint);
+    font-size: var(--step--1);
+  }
+
+  .site-nav ul {
+    display: flex;
+    gap: var(--space-l);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: var(--step--1);
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--ink-soft);
+  }
+
+  .site-nav a:hover,
+  .site-nav a[aria-current="page"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--margin);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+
+  .site-nav li:not(:last-child) {
+    display: none;
+  }
+
+  @media (min-width: 52rem) {
+    .site-nav li:not(:last-child) {
+      display: list-item;
+    }
+
+    .wordmark__gloss {
+      display: inline;
+    }
+  }
+
+  main:focus {
+    outline: none;
+  }
+
+  .site-footer {
+    margin-top: var(--space-3xl);
+    border-top: 1px solid var(--rule-strong);
+    padding-block: var(--space-2xl) var(--space-xl);
+    background: var(--paper-sunk);
+  }
+
+  .site-footer__inner {
+    display: grid;
+    gap: var(--space-xl);
+  }
+
+  .site-footer__promise {
+    max-width: 40ch;
+    font-family: var(--font-display);
+    font-size: var(--step-2);
+    line-height: 1.25;
+  }
+
+  .site-footer__meta {
+    display: grid;
+    gap: var(--space-2xs);
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+
+  @media (min-width: 52rem) {
+    .site-footer__inner {
+      grid-template-columns: 1.6fr 1fr;
+      align-items: end;
+    }
+  }
+</style>

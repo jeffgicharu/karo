@@ -1,0 +1,36 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Page not found · Karo" description="This page does not exist.">
+  <section class="missing">
+    <div class="page">
+      <p class="missing__code figures">404</p>
+      <h1>This page isn't in the books.</h1>
+      <p class="missing__text">The address may be mistyped, or the page may have moved.</p>
+      <a class="button button--primary" href="/">Back to the start</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .missing {
+    padding-block: var(--space-3xl);
+    min-height: 60vh;
+  }
+
+  .missing__code {
+    color: var(--margin);
+    margin-bottom: var(--space-s);
+  }
+
+  h1 {
+    font-size: var(--step-3);
+    max-width: 18ch;
+  }
+
+  .missing__text {
+    margin-block: var(--space-m) var(--space-xl);
+    color: var(--ink-soft);
+  }
+</style>
