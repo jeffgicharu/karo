@@ -37,8 +37,25 @@ Colour contrast was also computed for every text and background pair in the desi
 | Your children | `/app/family` | Parent |
 | A child: balance, how to pay, receipts, statement | `/app/family/{id}` | Parent |
 | Page not found | any other address under `/app/` | Anyone |
+| Product site: home, status, not found | `/`, `/status/`, `/404.html` | Anyone |
+| API reference, with requests sent from the page | `/developers/` | Anyone |
+| GraphQL explorer | `/developers/graphql/` | Anyone |
+| Architecture and engineering | `/architecture/`, `/engineering/` | Anyone |
 
 ## Latest results
+
+10 December 2026, after the due dates, recorded refunds and payment-detail changes, against a local stack with
+the replayed term:
+
+- The twelve changed staff screens (overview, arrears, payments, audit log, reports, two queued payments, a
+  payment applied by hand, one corrected, two refunded, a student) and the two parent screens, each in the six
+  combinations: 84 checks, no violations, no sideways scrolling. On phones, the payments list went from about
+  9,900 px to 4,250 px and the audit log from about 11,300 px to 5,500 px with compact rows.
+- The seven site pages in the six combinations: 42 checks, clean. Fixed on the way: the site's faint text
+  measured 4.2:1 on paper and its amber 4.4:1 on its wash (both now use the app's checked colours); the
+  wordmark link's name did not include its visible text; a label on the demo sign-in card was 4.48:1.
+
+Earlier, also on 10 December 2026:
 
 10 December 2026, against a local stack with the demo school and three weeks of M-Pesa payments:
 
