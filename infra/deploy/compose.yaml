@@ -194,6 +194,11 @@ services:
     image: ghcr.io/jeffgicharu/karo-bank-simulator:${KARO_VERSION:?release tag}
     environment:
       HARAMBEE_DEMO_DEPOSITS: "true"
+      # The demo's daily traffic: families paying by M-Pesa through intake's callback, and bank deposits.
+      HARAMBEE_TRAFFIC: "true"
+      KARO_INTAKE_URL: http://intake:8080
+      KARO_DARAJA_CALLBACK_TOKEN: ${KARO_DARAJA_CALLBACK_TOKEN:?}
+      KARO_DEMO_MPESA_SHORT_CODE: ${KARO_DEMO_MPESA_SHORT_CODE:-600984}
       JAVA_OPTS: "-Xms48m -Xmx128m -XX:MaxMetaspaceSize=112m"
     mem_limit: 288m
 

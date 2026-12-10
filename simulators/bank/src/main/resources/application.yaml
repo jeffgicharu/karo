@@ -12,6 +12,11 @@ harambee:
     username: ${HARAMBEE_FEED_USERNAME:karo}
     password: ${HARAMBEE_FEED_PASSWORD:harambee-feed-local}
   demo-deposits: ${HARAMBEE_DEMO_DEPOSITS:false}
+  traffic:
+    enabled: ${HARAMBEE_TRAFFIC:false}
+    intake-url: ${KARO_INTAKE_URL:http://localhost:9110}
+    callback-token: ${KARO_DARAJA_CALLBACK_TOKEN:0123456789abcdef0123456789abcdef}
+    paybill: ${KARO_DEMO_MPESA_SHORT_CODE:600984}
 
 server:
   port: ${PORT:9150}

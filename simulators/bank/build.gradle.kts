@@ -8,6 +8,8 @@ dependencies {
     implementation(libs.boot.starter.webmvc)
     implementation(libs.boot.starter.validation)
     implementation(libs.wsdl4j)
+    implementation(libs.boot.starter.restclient)
+    implementation(project(":libs:demo-school"))
 
     testImplementation(libs.boot.starter.webmvc.test)
 }
