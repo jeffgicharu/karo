@@ -10,5 +10,6 @@ dependencies {
     api(libs.boot.starter.test)
     api(libs.awaitility)
     implementation(libs.boot.starter.kafka)
-    api(project(":libs:service-security"))
+    // Only for TestTokens; services that use it already depend on the security library themselves.
+    compileOnly(project(":libs:service-security"))
 }
