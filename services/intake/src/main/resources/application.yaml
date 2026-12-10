@@ -6,6 +6,32 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${KARO_DB_HOST:localhost}:${KARO_DB_PORT:15432}/${KARO_DB_NAME:karo}
+    username: ${KARO_INTAKE_DB_USER:karo_intake}
+    password: ${KARO_INTAKE_DB_PASSWORD:karo_intake}
+    hikari:
+      schema: ${KARO_INTAKE_DB_SCHEMA:karo_intake}
+      maximum-pool-size: 8
+      minimum-idle: 2
+  flyway:
+    schemas: ${KARO_INTAKE_DB_SCHEMA:karo_intake}
+  kafka:
+    bootstrap-servers: ${KARO_KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+        compression.type: lz4
+    consumer:
+      group-id: intake
+      auto-offset-reset: earliest
+
+karo:
+  daraja:
+    # Local development value. Production sets a random value through KARO_DARAJA_CALLBACK_TOKEN.
+    callback-token: ${KARO_DARAJA_CALLBACK_TOKEN:0123456789abcdef0123456789abcdef}
 
 server:
   port: ${PORT:9110}

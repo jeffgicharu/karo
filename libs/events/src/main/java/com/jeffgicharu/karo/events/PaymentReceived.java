@@ -17,7 +17,8 @@ import java.util.UUID;
  * @param currency ISO 4217 code
  * @param paidAt when the provider says the payment happened
  * @param payerName the payer's name as given by the provider; may be partial or blank
- * @param payerPhone the payer's phone number in 2547XXXXXXXX form, when the provider reveals it
+ * @param payerPhone the payer's phone number in 2547XXXXXXXX form, when the provider reveals it; may be
+ *     partly masked with {@code *} (for example {@code 25470****149})
  * @param payerPhoneHash SHA-256 (hex) of the payer's phone number in 2547XXXXXXXX form, when known
  * @param narrative free text from a bank statement line; blank for M-Pesa
  */
