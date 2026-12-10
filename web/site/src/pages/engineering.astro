@@ -1,0 +1,478 @@
+---
+import Base from "../layouts/Base.astro";
+import DocHead from "../components/DocHead.astro";
+import {
+  REPOSITORY,
+  build,
+  evaluationSummary,
+  lastCiRun,
+  loadTest,
+  memoryLimits,
+  sonar,
+  testCounts,
+} from "../lib/engineering";
+
+const tests = testCounts();
+const totalTests = tests.reduce((sum, m) => sum + m.tests, 0);
+const integrationTests = tests.reduce((sum, m) => sum + m.integration, 0);
+const limits = memoryLimits();
+const totalMemory = limits.reduce((sum, l) => sum + l.megabytes, 0);
+const load = loadTest();
+const ci = await lastCiRun();
+const quality = await sonar();
+const thisBuild = build();
+const rules = evaluationSummary("rules-matching.md");
+const ai = evaluationSummary("ai-matching.md");
+const repo = `https://github.com/${REPOSITORY}`;
+
+const number = new Intl.NumberFormat("en-KE");
+const ms = (value: number) => (value >= 1000 ? (value / 1000).toFixed(1) + " s" : Math.round(value) + " ms");
+const day = (iso: string) =>
+  new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Nairobi" }).format(
+    new Date(iso),
+  );
+const sonarLabels: Record<string, string> = {
+  coverage: "Test coverage",
+  bugs: "Bugs",
+  vulnerabilities: "Vulnerabilities",
+  code_smells: "Code smells",
+  duplicated_lines_density: "Duplicated lines",
+};
+---
+
+<Base
+  title="Engineering · Karo"
+  description="How Karo is tested, measured and shipped: test counts, the CI pipeline, a load test of a term-start rush, matching evaluations and the memory budget."
+  current="engineering"
+>
+  <DocHead
+    eyebrow="Engineering"
+    title="Tested on every push, measured under load"
+    lead="The figures on this page are worked out when the site is built: test counts from the code, memory limits from the deployment, and results from the last load test and matching evaluations."
+    current="engineering"
+  />
+
+  <div class="page eng">
+    <section class="block" aria-labelledby="pipeline-title">
+      <h2 id="pipeline-title">Every push to main</h2>
+      <div class="badges" role="list">
+        <div class="badge" role="listitem">
+          <span class="badge__label">CI</span>
+          {
+            ci ? (
+              <a class={`badge__value badge__value--${ci.conclusion === "success" ? "good" : "bad"}`} href={ci.url}>
+                {ci.conclusion === "success" ? "passing" : ci.conclusion}
+                <span class="visually-hidden">, run {ci.number}</span>
+              </a>
+            ) : (
+              <span class="badge__value badge__value--good">deploys only when green</span>
+            )
+          }
+        </div>
+        <div class="badge" role="listitem">
+          <span class="badge__label">Test methods</span>
+          <span class="badge__value">{number.format(totalTests)}</span>
+        </div>
+        {
+          quality && (
+            <div class="badge" role="listitem">
+              <span class="badge__label">SonarCloud</span>
+              <a class={`badge__value badge__value--${quality.gate === "OK" ? "good" : "bad"}`} href={quality.url}>
+                quality gate {quality.gate === "OK" ? "passed" : "failed"}
+              </a>
+            </div>
+          )
+        }
+      </div>
+      <ol class="pipeline">
+        <li><strong>Secret scan</strong> of the whole history.</li>
+        <li><strong>Build and test</strong> every service, with the formatter's check, against real PostgreSQL, Kafka and Redis in containers.</li>
+        <li><strong>Build the site and dashboard</strong>, type-checked.</li>
+        <li><strong>Package images</strong> and push them to the registry.</li>
+        <li><strong>Deploy</strong> through a key that can only run the deploy script, which rolls back if the release does not become healthy.</li>
+      </ol>
+      {
+        thisBuild.commit && (
+          <p class="block__note">
+            This page was built from commit <code>{thisBuild.commit}</code>
+            {thisBuild.runNumber && <>, in CI run {thisBuild.runNumber}</>}, and is live only because every test in that run passed.
+          </p>
+        )
+      }
+    </section>
+
+    <section class="block" aria-labelledby="tests-title">
+      <h2 id="tests-title">Tests</h2>
+      <p class="block__lead">
+        {number.format(totalTests)} test methods, some run with several cases, and {number.format(integrationTests)} of them
+        against real databases and brokers rather than mocks. Among them: one school never reading or changing another's records, the journal refusing
+        unbalanced or edited entries, idempotent consumers, the matching rules on a labelled set of hard cases, and checks that the published API
+        descriptions on this site still match the code.
+      </p>
+      <table class="figures-table">
+        <caption class="visually-hidden">Automated tests by module</caption>
+        <thead>
+          <tr>
+            <th scope="col">Module</th>
+            <th scope="col" class="num">Tests</th>
+            <th scope="col" class="num">Against real infrastructure</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            tests.map((module) => (
+              <tr>
+                <th scope="row"><code>{module.module}</code></th>
+                <td class="num">{module.tests}</td>
+                <td class="num">{module.integration}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">All modules</th>
+            <td class="num">{totalTests}</td>
+            <td class="num">{integrationTests}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+
+    {
+      load && (
+        <section class="block" aria-labelledby="load-title">
+          <h2 id="load-title">The first morning of term</h2>
+          <p class="block__lead">
+            {load.scenario}. That is far beyond a single school; the point is to see where the system bends. Run on{" "}
+            {day(load.ranAt)} against a local copy of the stack, on a laptop with {load.machine.cores} cores (
+            {load.machine.cpu.replace(/\(R\)|\(TM\)|CPU /g, "").replace(/\s+/g, " ").trim()}) and {load.machine.memoryGb} GB of memory.
+          </p>
+          <dl class="stats">
+            <div>
+              <dt>Payments sent</dt>
+              <dd>{number.format(load.payments)}</dd>
+            </div>
+            <div>
+              <dt>Stored by intake</dt>
+              <dd>{number.format(load.storedByIntake)}</dd>
+            </div>
+            <div>
+              <dt>Booked by the ledger</dt>
+              <dd>{number.format(load.bookedByLedger)}</dd>
+            </div>
+            <div>
+              <dt>Booked twice</dt>
+              <dd>{load.bookedTwice}</dd>
+            </div>
+            <div>
+              <dt>Failed requests</dt>
+              <dd>{load.failedRequestsPercent}%</dd>
+            </div>
+          </dl>
+          <div class="latency">
+            <table class="figures-table">
+              <caption>Safaricom's wait for “Accepted”</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Percentile</th>
+                  <th scope="col" class="num">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Median</th><td class="num">{ms(load.confirmationMs.p50)}</td></tr>
+                <tr><th scope="row">95th</th><td class="num">{ms(load.confirmationMs.p95)}</td></tr>
+                <tr><th scope="row">99th</th><td class="num">{ms(load.confirmationMs.p99)}</td></tr>
+              </tbody>
+            </table>
+            <table class="figures-table">
+              <caption>Throughput</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Measure</th>
+                  <th scope="col" class="num">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Accepted by intake, on average</th><td class="num">{load.acceptedPerSecond} a second</td></tr>
+                <tr><th scope="row">Booked by the ledger</th><td class="num">{load.bookedPerSecond} a second</td></tr>
+                <tr><th scope="row">Queue cleared after the last payment</th><td class="num">{Math.round(load.catchUpSeconds)} s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="block__note">
+            Intake takes every payment as fast as it comes, so Safaricom is never kept waiting. The ledger books one school's
+            payments one after another, because each receipt changes the same two school accounts (the paybill and unapplied
+            receipts), and on this laptop that is about {Math.round(load.bookedPerSecond)} a second. During the rush the rest
+            waited in Kafka, and the queue was empty {Math.round(load.catchUpSeconds)} seconds after the last payment. A real
+            school's busiest morning is a few hundred payments, well inside that.
+          </p>
+          <p class="block__note">
+            {number.format(load.appliedAutomatically)} of the {number.format(load.bookedByLedger)} were applied to a student
+            without a person, by the matching rules; the rest, typed “fees” on purpose, waited for the bursar. The script is{" "}
+            <a href={`${repo}/blob/main/load/term-start-rush.js`}>load/term-start-rush.js</a>, and the figures come from{" "}
+            <a href={`${repo}/blob/main/load/report.py`}>load/report.py</a>.
+          </p>
+        </section>
+      )
+    }
+
+    <div class="pair">
+      <section class="block" aria-labelledby="matching-title">
+        <h2 id="matching-title">Matching, measured</h2>
+        <p class="block__lead">
+          Both the rules and the AI assistant are scored on the same 36 labelled payments: misspelt names, siblings,
+          numbers with digits swapped, Swahili references, strangers.
+        </p>
+        <ul class="points">
+          {rules && (
+            <li>
+              <strong>Rules, on every build:</strong> {rules}
+            </li>
+          )}
+          {ai && (
+            <li>
+              <strong>AI assistant, on request:</strong> {ai}
+            </li>
+          )}
+        </ul>
+      </section>
+
+      <section class="block" aria-labelledby="memory-title">
+        <h2 id="memory-title">The memory budget</h2>
+        <p class="block__lead">
+          All of Karo shares one server with a 4 GB budget. Every container has a hard limit; together they come to{" "}
+          {(totalMemory / 1024).toFixed(2)} GB.
+        </p>
+        <table class="figures-table">
+          <caption class="visually-hidden">Memory limit of each container</caption>
+          <thead>
+            <tr>
+              <th scope="col">Container</th>
+              <th scope="col" class="num">Limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              limits.map((limit) => (
+                <tr>
+                  <th scope="row"><code>{limit.service}</code></th>
+                  <td class="num">{limit.megabytes} MB</td>
+                </tr>
+              ))
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">All containers</th>
+              <td class="num">{number.format(totalMemory)} MB</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+    </div>
+
+    {
+      quality && (
+        <section class="block" aria-labelledby="quality-title">
+          <h2 id="quality-title">Static analysis</h2>
+          <dl class="stats">
+            {Object.entries(quality.measures).map(([metric, value]) => (
+              <div>
+                <dt>{sonarLabels[metric] ?? metric}</dt>
+                <dd>{metric === "coverage" || metric === "duplicated_lines_density" ? value + "%" : value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p class="block__note">
+            From <a href={quality.url}>SonarCloud</a>, as of this build.
+          </p>
+        </section>
+      )
+    }
+
+    <section class="block" aria-labelledby="access-title">
+      <h2 id="access-title">Accessibility</h2>
+      <p class="block__lead">
+        Every screen of the dashboard, the parent portal and this site is checked in both themes, at phone and desktop widths,
+        with text at 200% and at 200% zoom: automated WCAG 2.2 AA checks, no sideways scrolling, keyboard use and screen-reader
+        names, contrast of at least 4.5:1 and nothing said by colour alone. The method and results are in{" "}
+        <a href={`${repo}/blob/main/docs/accessibility.md`}>docs/accessibility.md</a>.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .eng {
+    padding-top: var(--space-xl);
+  }
+  .block {
+    margin-top: var(--space-2xl);
+    padding-top: var(--space-xl);
+    border-top: 2px solid var(--ink);
+  }
+  .block:first-child {
+    margin-top: 0;
+  }
+  .block h2 {
+    font-size: var(--step-3);
+    margin-bottom: var(--space-s);
+  }
+  .block__lead {
+    max-width: var(--measure);
+    margin-bottom: var(--space-l);
+    color: var(--ink-soft);
+  }
+  .block__note {
+    max-width: var(--measure);
+    margin-top: var(--space-m);
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  code {
+    font-family: var(--font-figures);
+    font-size: 0.86em;
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-l);
+  }
+  .badge {
+    display: inline-flex;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+    font-family: var(--font-figures);
+    font-size: 0.8rem;
+  }
+  .badge__label {
+    padding: 0.3rem 0.6rem;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .badge__value {
+    padding: 0.3rem 0.6rem;
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .badge__value--good {
+    color: var(--credit);
+  }
+  .badge__value--bad {
+    color: var(--margin);
+  }
+  a.badge__value {
+    text-decoration: underline;
+  }
+
+  .pipeline {
+    display: grid;
+    gap: var(--space-xs);
+    max-width: var(--measure);
+    margin: 0;
+    padding-left: 1.4rem;
+    color: var(--ink-soft);
+  }
+  .pipeline strong {
+    color: var(--ink);
+  }
+
+  .figures-table {
+    width: 100%;
+    max-width: 40rem;
+    border-collapse: collapse;
+  }
+  .figures-table caption {
+    margin-bottom: var(--space-xs);
+    font-weight: 600;
+    text-align: left;
+  }
+  .figures-table th,
+  .figures-table td {
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    font-weight: 400;
+  }
+  .figures-table thead th {
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border-bottom: 2px solid var(--ink);
+  }
+  .figures-table tfoot th,
+  .figures-table tfoot td {
+    font-weight: 600;
+    border-bottom: 4px double var(--ink);
+  }
+  .figures-table .num {
+    text-align: right;
+    font-family: var(--font-figures);
+    font-variant-numeric: tabular-nums;
+  }
+  .figures-table code {
+    overflow-wrap: anywhere;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--space-m);
+    margin: 0 0 var(--space-l);
+  }
+  .stats > div {
+    padding: var(--space-s) var(--space-m);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+  }
+  .stats dt {
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  .stats dd {
+    margin: 0;
+    font-family: var(--font-figures);
+    font-size: var(--step-2);
+    letter-spacing: -0.02em;
+  }
+
+  .latency {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-l);
+  }
+
+  .pair {
+    display: grid;
+    gap: 0 var(--space-2xl);
+  }
+  @media (min-width: 64rem) {
+    .pair {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .points {
+    display: grid;
+    gap: var(--space-m);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .points li {
+    padding-left: var(--space-m);
+    border-left: 1px solid var(--rule-strong);
+    color: var(--ink-soft);
+  }
+  .points strong {
+    color: var(--ink);
+  }
+</style>

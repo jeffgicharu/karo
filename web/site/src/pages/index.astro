@@ -282,6 +282,12 @@ const stack = [
       <ul class="stack" aria-label="Technology">
         {stack.map((item) => <li>{item}</li>)}
       </ul>
+
+      <p class="engineering__more">
+        <a class="button button--quiet" href="/architecture/">How it is built</a>
+        <a class="button button--quiet" href="/engineering/">Tests, load test and budget</a>
+        <a class="button button--quiet" href="/developers/">API reference</a>
+      </p>
     </div>
   </section>
 </Base>
@@ -821,5 +827,11 @@ const stack = [
     font-family: var(--font-figures);
     font-size: 0.75rem;
     color: var(--ink-soft);
+  }
+  .engineering__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-s);
+    margin-top: var(--space-xl);
   }
 </style>

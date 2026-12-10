@@ -1,0 +1,35 @@
+{
+  "ranAt": "2026-12-10T12:39:41+00:00",
+  "commit": "ace303b",
+  "scenario": "Term-start rush: M-Pesa validation and confirmation callbacks through the gateway, ramping from 5 to 100 payments a second over two minutes, holding 100 a second for a minute",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-7600U CPU @ 2.80GHz",
+    "cores": 4,
+    "memoryGb": 8,
+    "os": "Linux 6.12.13"
+  },
+  "payments": 12882,
+  "peakPerSecond": 100,
+  "failedRequestsPercent": 0,
+  "confirmationMs": {
+    "p50": 10.7,
+    "p95": 34.4,
+    "p99": 83.1,
+    "max": 1202.4
+  },
+  "storedByIntake": 12882,
+  "bookedByLedger": 12882,
+  "appliedAutomatically": 10910,
+  "acceptedToBookedMs": {
+    "p50": 43686.0,
+    "p95": 111763.0,
+    "p99": 116602.0,
+    "max": 117750.0
+  },
+  "secondsUntilLastBooked": 305.6,
+  "sendingSeconds": 194.3,
+  "acceptedPerSecond": 66.3,
+  "bookedPerSecond": 42.2,
+  "catchUpSeconds": 111.4,
+  "bookedTwice": 0
+}

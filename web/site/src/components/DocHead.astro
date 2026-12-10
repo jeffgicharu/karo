@@ -1,0 +1,74 @@
+---
+// The heading of the pages for engineers: the API reference, the GraphQL explorer, the architecture and the
+// engineering pages, with tabs between them.
+interface Props {
+  eyebrow: string;
+  title: string;
+  lead: string;
+  current: "rest" | "graphql" | "architecture" | "engineering";
+}
+
+const { eyebrow, title, lead, current } = Astro.props;
+const tabs = [
+  { key: "architecture", href: "/architecture/", label: "Architecture" },
+  { key: "engineering", href: "/engineering/", label: "Engineering" },
+  { key: "rest", href: "/developers/", label: "REST reference" },
+  { key: "graphql", href: "/developers/graphql/", label: "GraphQL explorer" },
+];
+---
+
+<header class="doc-head">
+  <div class="page">
+    <p class="eyebrow">{eyebrow}</p>
+    <h1 class="doc-head__title">{title}</h1>
+    <p class="doc-head__lead">{lead}</p>
+    <nav class="doc-tabs" aria-label="Pages for engineers">
+      {
+        tabs.map((tab) => (
+          <a href={tab.href} aria-current={tab.key === current ? "page" : undefined}>
+            {tab.label}
+          </a>
+        ))
+      }
+    </nav>
+  </div>
+</header>
+
+<style>
+  .doc-head {
+    padding-block: var(--space-2xl) var(--space-xl);
+    border-bottom: 1px solid var(--rule);
+  }
+  .doc-head__title {
+    max-width: 18ch;
+    font-size: var(--step-4);
+    line-height: 1.02;
+  }
+  .doc-head__lead {
+    max-width: var(--measure);
+    font-size: var(--step-1);
+    color: var(--ink-soft);
+  }
+  .doc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-l);
+    margin-top: var(--space-l);
+  }
+  .doc-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .doc-tabs a:hover,
+  .doc-tabs a[aria-current="page"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--margin);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+</style>

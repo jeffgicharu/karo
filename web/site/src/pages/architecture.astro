@@ -1,0 +1,465 @@
+---
+import Base from "../layouts/Base.astro";
+import ArchitectureDiagram from "../components/ArchitectureDiagram.astro";
+import DocHead from "../components/DocHead.astro";
+
+const repo = "https://github.com/jeffgicharu/karo";
+
+const steps = [
+  {
+    service: "Safaricom",
+    title: "A parent pays the school's paybill",
+    text: "Safaricom asks Karo to validate the payment, then posts the confirmation to the school's callback URL. Daraja does not sign callbacks, so the URL carries a secret only Safaricom knows.",
+  },
+  {
+    service: "Gateway",
+    title: "The only door in",
+    text: "The gateway forwards the callback to intake untouched. Everything else it forwards gets a five-minute token saying who is asking; browsers never see a token.",
+  },
+  {
+    service: "Intake",
+    title: "Stored once, announced once",
+    text: "Intake checks the secret, turns the notification into a standard payment event, and in one database transaction stores it (unless that M-Pesa code was seen before) and writes the event to its outbox. Safaricom hears “Accepted”.",
+  },
+  {
+    service: "Kafka",
+    title: "Delivered at least once",
+    text: "A relay publishes the outbox to Kafka. If anything fails, the event is sent again; nothing downstream depends on it arriving only once.",
+  },
+  {
+    service: "Ledger",
+    title: "Booked in balanced entries",
+    text: "The ledger claims the event's ID (a second delivery changes nothing), finds the school that owns the paybill, and books the receipt: debit the paybill's account, credit unapplied receipts.",
+  },
+  {
+    service: "Ledger",
+    title: "Matched to a student, or to a person",
+    text: "The rules weigh the evidence: admission number, the guardian's phone, names, class, the amount owed. At 90% or more, and clear of every other student, the money is applied with the reasons recorded. Otherwise it waits in the bursar's queue with ranked suggestions.",
+  },
+  {
+    service: "Notify",
+    title: "The family hears about it",
+    text: "An account event goes out through the ledger's own outbox, and notify texts the guardian a receipt in English or Kiswahili, between 08:00 and 19:00.",
+  },
+];
+
+const services = [
+  {
+    name: "Gateway",
+    memory: "448 MB",
+    owns: "Routing, staff and parent sign-in, sessions in Redis, the keys that sign service tokens.",
+    talks: "Every service, with a token it signs; Redis.",
+  },
+  {
+    name: "Intake",
+    memory: "448 MB",
+    owns: "Every payment notification: M-Pesa callbacks, statement uploads, the bank feed and where it stopped.",
+    talks: "Kafka, as producer; the bank's SOAP feed; Safaricom's Daraja API.",
+  },
+  {
+    name: "Ledger",
+    memory: "704 MB",
+    owns: "Schools, students and guardians, fees and invoices, the double-entry journal, matching, the review queue, the audit log.",
+    talks: "Kafka, as consumer and producer; the Claude API for suggestions, when switched on.",
+  },
+  {
+    name: "Notify",
+    memory: "384 MB",
+    owns: "Text messages: sign-in codes, receipts, corrections and fee reminders, held for quiet hours and retried when the provider fails.",
+    talks: "Kafka, as consumer; Africa's Talking.",
+  },
+  {
+    name: "Web",
+    memory: "48 MB",
+    owns: "This site and the dashboard, as static files behind nginx with a strict content security policy.",
+    talks: "Nothing: the browser calls the gateway.",
+  },
+  {
+    name: "Harambee Bank",
+    memory: "288 MB",
+    owns: "A simulated bank with a SOAP statement feed, and the demo's daily traffic of payments.",
+    talks: "Intake's callback and the ledger's demo balances, on the private network.",
+  },
+];
+
+const decisions = [
+  ["0004", "service-boundaries", "Service boundaries, with identity inside the gateway"],
+  ["0005", "kafka-as-the-event-backbone", "Kafka as the event backbone"],
+  ["0006", "transactional-outbox-and-idempotent-consumers", "Transactional outbox and idempotent consumers"],
+  ["0007", "one-database-schema-per-service", "One PostgreSQL database, one schema per service"],
+  ["0009", "mpesa-c2b-callbacks", "Receiving M-Pesa C2B callbacks"],
+  ["0010", "two-step-receipts-and-allocations", "Receipts and allocations as separate journal entries"],
+  ["0013", "deployment-with-compose-and-a-forced-command", "Deploying with Docker Compose through a forced-command SSH key"],
+  ["0014", "sessions-at-the-edge-jwts-inside", "Sessions at the edge, short-lived JWTs inside"],
+  ["0015", "jpa-for-school-setup-sql-for-the-ledger", "JPA for school set-up, plain SQL for the ledger"],
+  ["0016", "bank-feed-over-soap", "Reading the bank feed over SOAP, with a cursor"],
+  ["0017", "ai-assisted-matching", "AI-assisted matching: suggestions only, measured, capped"],
+  ["0018", "family-messages-by-sms", "Family messages by SMS, driven by account events"],
+  ["0020", "one-clock-and-a-replayed-demo", "One clock, and a demo built by replaying its history"],
+  ["0021", "due-dates-and-arrears", "Due dates decide arrears, not invoice dates"],
+  ["0022", "demo-traffic-through-the-real-intake", "Demo traffic through the real intake, paced like a school"],
+];
+---
+
+<Base
+  title="Architecture · Karo"
+  description="How Karo is built: services around a double-entry ledger, Kafka with a transactional outbox, and every payment traceable from the M-Pesa callback to a student's balance."
+  current="architecture"
+>
+  <DocHead
+    eyebrow="Architecture"
+    title="Built like a payments system, sized for a school"
+    lead="Five small Spring Boot services around a double-entry ledger, passing events through Kafka with a transactional outbox, on one server with a 4 GB budget. Every payment is recorded once, booked in balanced entries, and can be followed from the M-Pesa callback to the student's balance."
+    current="architecture"
+  />
+
+  <div class="page arch-page">
+    <section class="block" aria-labelledby="system-title">
+      <h2 id="system-title">The system</h2>
+      <p class="block__lead">
+        Money never passes through Karo. Parents pay the school's own paybill or bank account; Karo reads the
+        notifications, keeps the books and tells families what arrived.
+      </p>
+      <ArchitectureDiagram />
+    </section>
+
+    <section class="block" aria-labelledby="payment-title">
+      <h2 id="payment-title">A payment, step by step</h2>
+      <p class="block__lead">
+        What happens between a parent pressing “Send” on M-Pesa and the bursar seeing the balance change. Bank
+        deposits join at the third step, from the statement feed or an uploaded file.
+      </p>
+      <ol class="steps">
+        {
+          steps.map((step) => (
+            <li class="step">
+              <span class="step__service">{step.service}</span>
+              <h3 class="step__title">{step.title}</h3>
+              <p>{step.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="block" aria-labelledby="services-title">
+      <h2 id="services-title">Services</h2>
+      <p class="block__lead">
+        Each owns its data in its own PostgreSQL schema, under its own login, and none can read another's. Memory
+        limits add up to 3.1 GB, inside the 4 GB the server allows.
+      </p>
+      <ul class="services">
+        {
+          services.map((service) => (
+            <li class="service">
+              <h3 class="service__name">
+                {service.name}
+                <span class="service__memory">{service.memory}</span>
+              </h3>
+              <dl>
+                <dt>Owns</dt>
+                <dd>{service.owns}</dd>
+                <dt>Talks to</dt>
+                <dd>{service.talks}</dd>
+              </dl>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <div class="pair">
+      <section class="block" aria-labelledby="security-title">
+        <h2 id="security-title">Who can see what</h2>
+        <ul class="points">
+          <li>
+            <strong>Sessions at the edge, tokens inside.</strong> The browser holds only an HttpOnly session cookie. For
+            each request it forwards, the gateway signs a five-minute token with the caller's role and school, or a parent's
+            verified phone number.
+          </li>
+          <li>
+            <strong>Every service checks for itself.</strong> Signature, issuer, audience and expiry, then the role, then
+            every query is limited to the token's school. A parent sees only children their phone number belongs to.
+          </li>
+          <li>
+            <strong>Internal paths do not exist from outside.</strong> Service-to-service endpoints answer 404 at the
+            gateway, signed in or not, and a test proves nothing reaches them.
+          </li>
+          <li>
+            <strong>Sign-in that suits each person.</strong> Staff use an email and password; parents get a one-time
+            code by text, sent only to numbers that belong to a guardian.
+          </li>
+        </ul>
+      </section>
+
+      <section class="block" aria-labelledby="books-title">
+        <h2 id="books-title">Books that balance</h2>
+        <ul class="points">
+          <li>
+            <strong>Double entry, append-only.</strong> Database triggers refuse to change or delete a journal entry, and
+            refuse any entry whose debits and credits differ. Mistakes are reversed by an opposite entry.
+          </li>
+          <li>
+            <strong>Whole cents.</strong> Every amount is an integer number of cents. A balance above zero is owed; below
+            zero is credit carried forward.
+          </li>
+          <li>
+            <strong>Oldest fees first, overdue only after the due date.</strong> A payment clears the oldest fees first, and
+            fees count as arrears only once their due date has passed, so next term's fees invoiced ahead are owed but not
+            chased.
+          </li>
+          <li>
+            <strong>Every decision has an owner.</strong> Who applied a payment, reversed it, dismissed a suggestion or
+            recorded a refund, when and why, in the payment's history and an append-only audit log.
+          </li>
+        </ul>
+      </section>
+
+      <section class="block" aria-labelledby="messages-title">
+        <h2 id="messages-title">Messages that count once</h2>
+        <ul class="points">
+          <li>
+            <strong>Kafka 4 in KRaft mode</strong>, a single broker, with each event's identity and type in headers and its
+            data as JSON.
+          </li>
+          <li>
+            <strong>A transactional outbox</strong> on every producer: an event is written in the same transaction as the
+            change it describes, so neither happens without the other.
+          </li>
+          <li>
+            <strong>Idempotent consumers.</strong> Each consumer claims the event's ID in the same transaction as its
+            changes. A redelivery finds the claim and does nothing.
+          </li>
+          <li>
+            <strong>Retries, then a dead-letter topic</strong>, with a replay endpoint to send events back once the cause is
+            fixed.
+          </li>
+        </ul>
+      </section>
+
+      <section class="block" aria-labelledby="matching-title">
+        <h2 id="matching-title">Matching, with people in charge</h2>
+        <ul class="points">
+          <li>
+            <strong>Explainable rules</strong> score each piece of evidence and combine them. A payment is applied without
+            a person only at 90% or more and 20 points clear of the next student; on a labelled set of 36 hard cases, none
+            was applied to the wrong student.
+          </li>
+          <li>
+            <strong>An optional AI assistant</strong> built on Claude suggests a student for what the rules cannot place,
+            with a sentence of reasoning. It never applies anything, never receives a phone number, and stops at a hard
+            monthly budget. On the same 36 cases it was right on 35.
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="block" aria-labelledby="running-title">
+      <h2 id="running-title">Running it</h2>
+      <ul class="points points--wide">
+        <li>
+          <strong>Docker Compose on one server</strong>, behind the host's nginx and Cloudflare, on a single hostname: the
+          site and dashboard at <code>/</code> and <code>/app/</code>, the API at <code>/api/</code>. Only nginx is
+          reachable from outside.
+        </li>
+        <li>
+          <strong>Every push to main</strong> is scanned for secrets, built, tested against real PostgreSQL, Kafka and Redis
+          in containers, packaged into images and deployed. The deploy key can run only the deploy script, which rolls back
+          if the new release does not become healthy.
+        </li>
+        <li>
+          <strong>The public demo is rebuilt every night</strong> at 03:00 Nairobi time by replaying a whole term through
+          the same commands a school uses, each on its own date and by the person who would have done it. During the day a
+          simulator pays as the demo's families would, through the real callback and bank feed.
+        </li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="decisions-title">
+      <h2 id="decisions-title">Decisions</h2>
+      <p class="block__lead">
+        Each choice above is written up as an architecture decision record, with the options that were weighed.
+      </p>
+      <ol class="decisions">
+        {
+          decisions.map(([number, slug, title]) => (
+            <li>
+              <a href={`${repo}/blob/main/docs/adr/${number}-${slug}.md`}>
+                <span class="decisions__number">ADR {Number(number)}</span> {title}
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .arch-page {
+    padding-top: var(--space-xl);
+  }
+  .block {
+    margin-top: var(--space-2xl);
+    padding-top: var(--space-xl);
+    border-top: 2px solid var(--ink);
+  }
+  .block:first-child {
+    margin-top: 0;
+  }
+  .block h2 {
+    font-size: var(--step-3);
+    margin-bottom: var(--space-s);
+  }
+  .block__lead {
+    max-width: var(--measure);
+    margin-bottom: var(--space-l);
+    color: var(--ink-soft);
+  }
+  code {
+    font-family: var(--font-figures);
+    font-size: 0.86em;
+  }
+
+  .steps {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+    border-left: 2px solid var(--margin);
+  }
+  .step {
+    position: relative;
+    padding: 0 0 var(--space-l) var(--space-l);
+    counter-increment: step;
+  }
+  .step::before {
+    content: counter(step);
+    position: absolute;
+    left: -0.85rem;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 2px solid var(--margin);
+    border-radius: 50%;
+    background: var(--paper);
+    font-family: var(--font-figures);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .step__service {
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .step__title {
+    margin: 0.1rem 0 var(--space-2xs);
+    font-size: var(--step-1);
+  }
+  .step p {
+    max-width: var(--measure);
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  .services {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--space-m);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .service {
+    padding: var(--space-m) var(--space-l);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+  }
+  .service__name {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-xs);
+    margin-bottom: var(--space-s);
+    font-size: var(--step-1);
+  }
+  .service__memory {
+    font-family: var(--font-figures);
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+  }
+  .service dl {
+    display: grid;
+    gap: var(--space-2xs);
+    margin: 0;
+  }
+  .service dt {
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .service dd {
+    margin: 0 0 var(--space-xs);
+  }
+
+  .pair {
+    display: grid;
+    gap: 0 var(--space-2xl);
+  }
+  @media (min-width: 64rem) {
+    .pair {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .points {
+    display: grid;
+    gap: var(--space-m);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .points li {
+    max-width: var(--measure);
+    padding-left: var(--space-m);
+    border-left: 1px solid var(--rule-strong);
+    color: var(--ink-soft);
+  }
+  .points strong {
+    color: var(--ink);
+  }
+  .points--wide {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  }
+
+  .decisions {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    gap: 0 var(--space-l);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .decisions a {
+    display: block;
+    padding-block: var(--space-xs);
+    border-bottom: 1px dashed var(--rule);
+  }
+  .decisions__number {
+    font-family: var(--font-figures);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+</style>

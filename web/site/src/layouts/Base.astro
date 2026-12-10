@@ -9,7 +9,7 @@ import ThemeToggle from "../components/ThemeToggle.astro";
 interface Props {
   title: string;
   description: string;
-  current?: "home" | "status" | "developers" | "architecture";
+  current?: "home" | "status" | "developers" | "architecture" | "engineering";
 }
 
 const { title, description, current = "home" } = Astro.props;
@@ -23,6 +23,7 @@ const nav = [
 const pages = [
   { href: "/app/", label: "Open the demo" },
   { href: "/architecture/", label: "Architecture" },
+  { href: "/engineering/", label: "Engineering" },
   { href: "/developers/", label: "API reference" },
   { href: "/developers/graphql/", label: "GraphQL explorer" },
   { href: "/status/", label: "System status" },

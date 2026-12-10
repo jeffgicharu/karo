@@ -33,7 +33,7 @@ test-results/
 *.jks
 
 # Load-test output
-load-tests/results/
+load/results/
 *.jtl
 
 # OS
