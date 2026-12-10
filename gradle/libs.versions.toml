@@ -5,6 +5,7 @@ spring-cloud = "2026.0.0"
 springdoc = "3.2.1"
 commons-csv = "1.14.1"
 anthropic = "3.19.0"
+pdfbox = "3.0.8"
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 
@@ -50,6 +51,7 @@ springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc
 springdoc-webmvc-api = { module = "org.springdoc:springdoc-openapi-starter-webmvc-api", version.ref = "springdoc" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
 anthropic = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
 
 # Testing
 boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }

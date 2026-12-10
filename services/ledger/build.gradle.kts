@@ -13,6 +13,7 @@ dependencies {
     implementation(libs.springdoc.webmvc.api)
     implementation(libs.commons.csv)
     implementation(libs.anthropic)
+    implementation(libs.pdfbox)
     runtimeOnly(libs.postgresql)
 
     testImplementation(project(":libs:testing"))
