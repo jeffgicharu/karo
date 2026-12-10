@@ -12,6 +12,8 @@ import java.util.List;
 public record StatusReport(String status, Instant checkedAt, List<Component> components) {
 
     /**
+     * @param status {@code up}, {@code down}, {@code unknown}, or {@code provider-unavailable} when a third
+     *     party (such as Safaricom's sandbox) says it is down
      * @param latencyMs how long the check took; null when it timed out
      */
     public record Component(String id, String name, String status, Long latencyMs) {}

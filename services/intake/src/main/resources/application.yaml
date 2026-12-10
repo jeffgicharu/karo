@@ -73,6 +73,9 @@ management:
         enabled: true
       # Component names and states only; actuator is reachable on the internal network, never publicly.
       show-components: always
+      status:
+        # A third-party sandbox being down never makes intake itself look down.
+        order: DOWN, OUT_OF_SERVICE, UP, UNKNOWN, SANDBOX_UNAVAILABLE
   info:
     build:
       enabled: true

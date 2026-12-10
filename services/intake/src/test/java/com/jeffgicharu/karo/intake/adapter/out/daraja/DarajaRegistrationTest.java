@@ -45,6 +45,7 @@ class DarajaRegistrationTest {
         assertThat(outcome.state()).isEqualTo(DarajaRegistration.State.REGISTERED);
         assertThat(registrations)
                 .singleElement()
+                .as("version 1 succeeded, so no second attempt")
                 .satisfies(body -> assertThat(body)
                         .contains("\"ShortCode\":\"600984\"")
                         .contains("\"ResponseType\":\"Completed\"")
@@ -76,9 +77,32 @@ class DarajaRegistrationTest {
         var health = registration.health(true);
 
         assertThat(outcome.state()).isEqualTo(DarajaRegistration.State.REJECTED);
-        assertThat(outcome.description()).contains("400.003.02");
+        assertThat(outcome.code()).isEqualTo("400.003.02");
+        assertThat(outcome.description()).isEqualTo("Bad Request - Invalid ShortCode");
         assertThat(health.getStatus()).isEqualTo(Status.UNKNOWN);
         assertThat(health.getDetails()).containsEntry("state", DarajaRegistration.State.REJECTED);
+    }
+
+    @Test
+    void readsDarajasPrettyPrintedErrorBodiesAndSaysWhenTheSandboxIsDown() throws Exception {
+        registerStatus = 500;
+        registerAnswer = """
+                {
+                    "requestId":"4e7d-425c-aa3e-9b62f1dcf8a23228358",
+                    "errorCode": "500.003.1001",
+                    "errorMessage": "Service is currently unreachable. Please try again later."
+                }
+                """;
+        DarajaRegistration registration = registration(startDaraja());
+
+        var outcome = registration.register();
+
+        assertThat(outcome.code()).isEqualTo("500.003.1001");
+        assertThat(outcome.description()).isEqualTo("Service is currently unreachable. Please try again later.");
+        assertThat(registration.health(true).getStatus().getCode()).isEqualTo("SANDBOX_UNAVAILABLE");
+        assertThat(registrations)
+                .as("version 1, then version 2 of the endpoint")
+                .hasSize(2);
     }
 
     @Test
@@ -124,7 +148,7 @@ class DarajaRegistrationTest {
                     .startsWith("Basic ");
             respond(exchange, basic ? 200 : 401, "{\"access_token\":\"sandbox-token\",\"expires_in\":\"3599\"}");
         });
-        daraja.createContext("/mpesa/c2b/v1/registerurl", exchange -> {
+        daraja.createContext("/mpesa/c2b/", exchange -> {
             registrations.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             respond(exchange, registerStatus, registerAnswer);
         });

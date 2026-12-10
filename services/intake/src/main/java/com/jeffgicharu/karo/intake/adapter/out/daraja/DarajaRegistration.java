@@ -3,6 +3,7 @@ package com.jeffgicharu.karo.intake.adapter.out.daraja;
 import com.jeffgicharu.karo.intake.adapter.in.mpesa.DarajaProperties;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -31,6 +32,15 @@ public class DarajaRegistration extends AbstractHealthIndicator implements Appli
 
     static final Duration INTERVAL = Duration.ofHours(6);
 
+    /** After a failure, try again sooner: Daraja's sandbox is often briefly unavailable. */
+    static final List<Duration> RETRIES = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30));
+
+    /** Daraja's code for "Service is currently unreachable", common in the sandbox. */
+    static final String SANDBOX_UNAVAILABLE = "500.003.1001";
+
+    /** Reported when Safaricom answered that its sandbox is unavailable, so the status page can say so. */
+    static final Status UNAVAILABLE = new Status("SANDBOX_UNAVAILABLE", "Safaricom's sandbox is unavailable");
+
     private static final Logger log = LoggerFactory.getLogger(DarajaRegistration.class);
 
     private final DarajaClient daraja;
@@ -51,7 +61,17 @@ public class DarajaRegistration extends AbstractHealthIndicator implements Appli
         }
         scheduler = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().name("daraja-registration").daemon().factory());
-        scheduler.scheduleWithFixedDelay(this::register, 10, INTERVAL.toSeconds(), TimeUnit.SECONDS);
+        scheduler.schedule(() -> registerAndReschedule(0), 10, TimeUnit.SECONDS);
+    }
+
+    private void registerAndReschedule(int failuresSoFar) {
+        Outcome outcome = register();
+        boolean ok = outcome.state() == State.REGISTERED;
+        int failures = ok ? 0 : failuresSoFar + 1;
+        Duration next = ok || failures > RETRIES.size() ? INTERVAL : RETRIES.get(failures - 1);
+        if (!scheduler.isShutdown()) {
+            scheduler.schedule(() -> registerAndReschedule(failures), next.toSeconds(), TimeUnit.SECONDS);
+        }
     }
 
     /** Registers once and records the outcome. */
@@ -89,6 +109,8 @@ public class DarajaRegistration extends AbstractHealthIndicator implements Appli
         }
         if (outcome.state() == State.REGISTERED) {
             builder.up();
+        } else if (SANDBOX_UNAVAILABLE.equals(outcome.code())) {
+            builder.status(UNAVAILABLE);
         } else {
             builder.status(Status.UNKNOWN);
         }

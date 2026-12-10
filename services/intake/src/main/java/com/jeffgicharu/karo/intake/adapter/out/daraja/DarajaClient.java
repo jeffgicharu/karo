@@ -30,14 +30,18 @@ public class DarajaClient {
         this.clock = clock;
     }
 
-    /** Registers intake's validation and confirmation URLs for the configured paybill. */
+    /**
+     * Registers intake's validation and confirmation URLs for the configured paybill, through version 1 of
+     * the endpoint and, if that fails, version 2.
+     */
     public DarajaResponse registerCallbacks() {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ShortCode", properties.shortCode());
         body.put("ResponseType", "Completed");
         body.put("ConfirmationURL", properties.confirmationUrl().toString());
         body.put("ValidationURL", properties.validationUrl().toString());
-        return post("/mpesa/c2b/v1/registerurl", body);
+        DarajaResponse v1 = post("/mpesa/c2b/v1/registerurl", body);
+        return v1.success() ? v1 : post("/mpesa/c2b/v2/registerurl", body);
     }
 
     /**
@@ -112,9 +116,25 @@ public class DarajaClient {
             return new DarajaResponse("0".equals(code), 200, code, description);
         }
 
+        /** Daraja's error bodies carry {@code errorCode} and {@code errorMessage}, often pretty-printed. */
         static DarajaResponse failure(int status, String body) {
+            try {
+                var json = JSON.readTree(body == null ? "{}" : body);
+                if (json.hasNonNull("errorCode")) {
+                    return new DarajaResponse(
+                            false,
+                            status,
+                            json.get("errorCode").asString(),
+                            json.path("errorMessage").asString(""));
+                }
+            } catch (tools.jackson.core.JacksonException e) {
+                // not JSON: keep the start of the body below
+            }
             String trimmed = body == null ? "" : body.length() > 300 ? body.substring(0, 300) : body;
-            return new DarajaResponse(false, status, null, trimmed);
+            return new DarajaResponse(false, status, null, trimmed.strip());
         }
+
+        private static final tools.jackson.databind.json.JsonMapper JSON =
+                tools.jackson.databind.json.JsonMapper.builder().build();
     }
 }

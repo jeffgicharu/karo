@@ -38,7 +38,7 @@ import Base from "../layouts/Base.astro";
   interface Component {
     id: string;
     name: string;
-    status: "up" | "down" | "unknown";
+    status: "up" | "down" | "unknown" | "provider-unavailable";
     latencyMs: number | null;
   }
 
@@ -64,6 +64,7 @@ import Base from "../layouts/Base.astro";
     up: "Operational",
     down: "Down",
     unknown: "Unknown",
+    "provider-unavailable": "Provider down",
   };
 
   const time = new Intl.DateTimeFormat("en-KE", {
@@ -243,6 +244,10 @@ import Base from "../layouts/Base.astro";
 
   .components :global(.component[data-state="down"] .component__state) {
     color: var(--margin);
+  }
+
+  .components :global(.component[data-state="provider-unavailable"] .component__state) {
+    color: var(--attention);
   }
 
   .components :global(.component[data-state="unknown"] .component__state) {

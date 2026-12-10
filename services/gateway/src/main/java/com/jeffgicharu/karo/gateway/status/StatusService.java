@@ -106,7 +106,11 @@ public class StatusService implements AutoCloseable {
         /** UP means up; anything else, including UNKNOWN, is reported as unknown rather than down. */
         String optionalDependency(String name) {
             if (dependencies.get(name) instanceof Map<?, ?> dependency) {
-                return "UP".equals(dependency.get("status")) ? "up" : "unknown";
+                return switch (String.valueOf(dependency.get("status"))) {
+                    case "UP" -> "up";
+                    case "SANDBOX_UNAVAILABLE" -> "provider-unavailable";
+                    default -> "unknown";
+                };
             }
             return "unknown";
         }
