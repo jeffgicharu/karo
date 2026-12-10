@@ -1,0 +1,606 @@
+---
+import Base from "../../layouts/Base.astro";
+import DemoSession from "../../components/DemoSession.astro";
+import { linkable, overview, queries, scalarNote, types, type FieldDoc } from "../../lib/graphql-schema";
+
+// Examples a reader can load and run. Dates in variables are filled in by the page, relative to today.
+const examples = [
+  {
+    id: "overview",
+    title: "The day at a glance",
+    who: "staff",
+    query: `query Overview {
+  viewer { name role schoolName }
+  overview {
+    today { date payments receivedMinor appliedMinor waitingMinor }
+    term { term { name } rate collectedMinor outstandingMinor }
+    queue { payments waitingMinor }
+    arrears { students owedMinor }
+  }
+}`,
+    variables: "",
+  },
+  {
+    id: "queue",
+    title: "The review queue, with suggestions",
+    who: "staff",
+    query: `query Queue {
+  reviewQueue(size: 5) {
+    total
+    waitingMinor
+    items {
+      id
+      paidAt
+      amountMinor
+      accountReference
+      payerName
+      suggestions {
+        source
+        confidence
+        evidence
+        shares { fullName admissionNumber amountMinor }
+      }
+    }
+  }
+}`,
+    variables: "",
+  },
+  {
+    id: "payment",
+    title: "A payment put right after a mix-up",
+    who: "staff",
+    query: `query Payment($id: ID!) {
+  payment(id: $id) {
+    payment { externalReference accountReference amountMinor paidAt payerName status }
+    allocations {
+      fullName
+      amountMinor
+      method
+      reason
+      decidedBy
+      decidedAt
+      reversedAt
+      receiptNumber
+    }
+    decisions { action reason decidedBy decidedAt }
+  }
+}`,
+    variables: `{ "id": "ec680436-5ce5-339e-9b0a-d4fb9f72a963" }`,
+  },
+  {
+    id: "arrears",
+    title: "Who owes, and for how long",
+    who: "staff",
+    query: `query Arrears {
+  arrearsAgeing { label students owedMinor }
+  arrears(size: 5) {
+    total
+    owedMinor
+    items { fullName className balanceMinor daysOwing guardianName }
+  }
+}`,
+    variables: "",
+  },
+  {
+    id: "matching",
+    title: "How the last 30 days were placed",
+    who: "staff",
+    query: `query Matching($from: Date!, $to: Date!) {
+  matchingStatistics(from: $from, to: $to) {
+    payments
+    automatic
+    byBursar
+    aiAssisted
+    waiting
+    refundRequested
+    automaticRate
+    medianMinutesToDecision
+  }
+  dailyCollections(from: $from, to: $to) { date payments receivedMinor }
+}`,
+    variables: `{ "from": "{30 days ago}", "to": "{today}" }`,
+  },
+  {
+    id: "family",
+    title: "A parent's children",
+    who: "parent",
+    query: `query Family {
+  viewer { name role }
+  myChildren { studentId fullName className schoolName balanceMinor paybill }
+}`,
+    variables: "",
+  },
+];
+
+const first = examples[0]!;
+const signature = (field: FieldDoc) =>
+  field.args.length === 0
+    ? ""
+    : "(" + field.args.map((a) => `${a.name}: ${a.type}${a.defaultValue ? ` = ${a.defaultValue}` : ""}`).join(", ") + ")";
+const kindLabel = { object: "Type", input: "Input", enum: "Enum", scalar: "Scalar" } as const;
+---
+
+<Base
+  title="GraphQL explorer · Karo"
+  description="Run GraphQL queries against Karo's live demo school, with the full schema reference."
+  current="developers"
+>
+  <header class="dev-head">
+    <div class="page">
+      <p class="eyebrow">Developers</p>
+      <h1 class="dev-head__title">Ask the ledger anything it knows</h1>
+      <p class="dev-head__lead">{overview}</p>
+      <nav class="dev-tabs" aria-label="Developer pages">
+        <a href="/developers/">REST reference</a>
+        <a href="/developers/graphql/" aria-current="page">GraphQL explorer</a>
+        <a href="/architecture/">Architecture</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <section class="explorer" aria-labelledby="explorer-title">
+      <h2 id="explorer-title" class="visually-hidden">Explorer</h2>
+      <DemoSession />
+
+      <div class="examples">
+        <p class="examples__title" id="examples-title">Examples</p>
+        <ul class="examples__list" aria-labelledby="examples-title">
+          {
+            examples.map((example) => (
+              <li>
+                <button
+                  type="button"
+                  class="example"
+                  data-example
+                  data-query={example.query}
+                  data-variables={example.variables}
+                  data-title={example.title}
+                  aria-pressed={example.id === first.id ? "true" : "false"}
+                >
+                  {example.title}
+                  <span class="example__who">{example.who === "parent" ? "as a parent" : "as staff"}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <form class="workbench" data-explorer>
+        <div class="workbench__input">
+          <label class="workbench__label" for="gql-query">Query</label>
+          <textarea id="gql-query" name="query" rows="18" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" data-query
+            >{first.query}</textarea
+          >
+          <label class="workbench__label" for="gql-variables">Variables <span class="workbench__hint">as JSON, optional</span></label>
+          <textarea id="gql-variables" name="variables" rows="3" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" data-variables
+            >{first.variables}</textarea
+          >
+          <div class="workbench__actions">
+            <button type="submit" class="button button--primary">Run the query</button>
+            <span class="workbench__hint" id="run-hint">or press Ctrl and Enter in the query</span>
+          </div>
+        </div>
+        <div class="workbench__output">
+          <p class="workbench__label" id="result-label">Result</p>
+          <p class="workbench__status" data-status role="status">Sign in above, choose an example and run it.</p>
+          <pre class="workbench__result" data-result tabindex="0" aria-labelledby="result-label"></pre>
+        </div>
+        <p class="visually-hidden" data-announce aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="reference" aria-labelledby="reference-title">
+      <h2 id="reference-title">Schema reference</h2>
+      <p class="reference__note">
+        Every query and type the ledger serves. Amounts are <code>Long</code> cents; changes go through the
+        <a href="/developers/">REST API</a>.
+      </p>
+      <div class="reference__filter">
+        <label for="gql-filter">Find a query, type or field</label>
+        <input id="gql-filter" type="search" autocomplete="off" spellcheck="false" data-filter />
+        <p class="reference__count" data-filter-count role="status"></p>
+      </div>
+
+      <h3 class="reference__heading">Queries</h3>
+      {
+        queries.map((group) => (
+          <section class="qgroup" aria-label={`Queries: ${group.title}`}>
+            <h4 class="qgroup__title">{group.title}</h4>
+            {group.note && <p class="qgroup__note">{group.note}</p>}
+            <dl class="gfields">
+              {group.fields.map((field) => (
+                <div data-filter-item data-terms={`${field.name} ${field.named} ${field.args.map((a) => a.name).join(" ")}`.toLowerCase()}>
+                  <dt>
+                    <code class="gfields__name">
+                      {field.name}
+                      <span class="gfields__args">{signature(field)}</span>
+                    </code>
+                  </dt>
+                  <dd>
+                    <code class="gfields__type">
+                      {linkable.has(field.named) ? (
+                        <a href={`#type-${field.named}`}>{field.type}</a>
+                      ) : (
+                        field.type
+                      )}
+                    </code>
+                    {field.description && <span class="gfields__desc">{field.description}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))
+      }
+
+      <h3 class="reference__heading">Types</h3>
+      <div class="gtypes">
+        {
+          types.map((type) => (
+            <article
+              id={`type-${type.name}`}
+              class="gtype"
+              data-filter-item
+              data-terms={`${type.name} ${type.fields.map((f) => f.name).join(" ")}`.toLowerCase()}
+              aria-labelledby={`type-${type.name}-title`}
+            >
+              <h4 id={`type-${type.name}-title`} class="gtype__name">
+                <span class="gtype__kind">{kindLabel[type.kind]}</span> {type.name}
+              </h4>
+              {(type.description ?? scalarNote(type.name)) && (
+                <p class="gtype__desc">{type.description ?? scalarNote(type.name)}</p>
+              )}
+              {type.fields.length > 0 && (
+                <dl class="gfields">
+                  {type.fields.map((field) => (
+                    <div>
+                      <dt>
+                        <code class="gfields__name">
+                          {field.name}
+                          <span class="gfields__args">{signature(field)}</span>
+                        </code>
+                      </dt>
+                      <dd>
+                        <code class="gfields__type">
+                          {linkable.has(field.named) && field.named !== type.name ? (
+                            <a href={`#type-${field.named}`}>{field.type}</a>
+                          ) : (
+                            field.type
+                          )}
+                        </code>
+                        {field.description && <span class="gfields__desc">{field.description}</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {type.values.length > 0 && <p class="gtype__desc">One of {type.values.join(", ")}.</p>}
+            </article>
+          ))
+        }
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { mountDemoSession } from "../../scripts/demo-session";
+  import { mountExplorer } from "../../scripts/graphql-explorer";
+
+  mountDemoSession();
+  mountExplorer();
+</script>
+
+<style>
+  .dev-head {
+    padding-block: var(--space-2xl) var(--space-xl);
+    border-bottom: 1px solid var(--rule);
+  }
+  .dev-head__title {
+    max-width: 18ch;
+    font-size: var(--step-4);
+    line-height: 1.02;
+  }
+  .dev-head__lead {
+    max-width: var(--measure);
+    font-size: var(--step-1);
+    color: var(--ink-soft);
+  }
+  .dev-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-l);
+    margin-top: var(--space-l);
+  }
+  .dev-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .dev-tabs a:hover,
+  .dev-tabs a[aria-current="page"] {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--margin);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+
+  code {
+    font-family: var(--font-figures);
+    font-size: 0.86em;
+    overflow-wrap: anywhere;
+  }
+
+  .explorer {
+    display: grid;
+    gap: var(--space-l);
+    padding-top: var(--space-xl);
+  }
+
+  .examples__title,
+  .workbench__label {
+    margin: 0 0 var(--space-xs);
+    font-family: var(--font-figures);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .examples__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .example {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .example:hover {
+    border-color: var(--ink-soft);
+  }
+  .example[aria-pressed="true"] {
+    border-color: var(--ink);
+    box-shadow: inset 4px 0 0 var(--margin);
+  }
+  .example:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .example__who {
+    font-size: 0.78rem;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  .workbench {
+    display: grid;
+    gap: var(--space-l);
+  }
+  @media (min-width: 64rem) {
+    .workbench {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+    }
+  }
+  .workbench__input {
+    display: grid;
+    gap: var(--space-xs);
+  }
+  .workbench textarea {
+    width: 100%;
+    padding: var(--space-s);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font-family: var(--font-figures);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    resize: vertical;
+    tab-size: 2;
+  }
+  .workbench textarea:focus-visible,
+  .workbench__result:focus-visible,
+  .reference__filter input:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .workbench__label + textarea {
+    margin-bottom: var(--space-s);
+  }
+  .workbench__hint {
+    font-family: var(--font-body);
+    font-size: var(--step--1);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink-soft);
+  }
+  .workbench__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s);
+  }
+  .workbench__output {
+    min-width: 0;
+  }
+  .workbench__status {
+    margin: 0 0 var(--space-xs);
+    font-family: var(--font-figures);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .workbench__status[data-ok="false"] {
+    color: var(--margin);
+  }
+  .workbench__result {
+    min-height: 12rem;
+    max-height: 40rem;
+    margin: 0;
+    padding: var(--space-s);
+    overflow: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-sunk);
+    font-family: var(--font-figures);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .reference {
+    margin-top: var(--space-3xl);
+    padding-top: var(--space-xl);
+    border-top: 2px solid var(--ink);
+  }
+  .reference h2 {
+    font-size: var(--step-3);
+  }
+  .reference__note {
+    max-width: var(--measure);
+    color: var(--ink-soft);
+  }
+  .reference__filter {
+    display: grid;
+    gap: var(--space-2xs);
+    max-width: 28rem;
+    margin-top: var(--space-l);
+  }
+  .reference__filter label {
+    font-weight: 600;
+  }
+  .reference__filter input {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    color: var(--ink);
+    font: inherit;
+  }
+  .reference__count {
+    margin: 0;
+    min-height: 1.5em;
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  .reference__heading {
+    margin-top: var(--space-2xl);
+    font-size: var(--step-2);
+  }
+  .qgroup {
+    margin-top: var(--space-l);
+  }
+  .qgroup__title {
+    margin: 0;
+    font-size: var(--step-1);
+  }
+  .qgroup__note {
+    margin: var(--space-2xs) 0 var(--space-s);
+    max-width: var(--measure);
+    color: var(--ink-soft);
+  }
+
+  .gfields {
+    margin: 0;
+  }
+  .gfields > div {
+    display: grid;
+    gap: 0.15rem;
+    padding-block: 0.5rem;
+    border-bottom: 1px dashed var(--rule);
+  }
+  .gfields > div[hidden] {
+    display: none;
+  }
+  .gfields dd {
+    margin: 0;
+    display: grid;
+    gap: 0.1rem;
+  }
+  .gfields__name {
+    font-weight: 600;
+  }
+  .gfields__args {
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+  .gfields__type {
+    color: var(--ink);
+  }
+  .gfields__desc {
+    max-width: var(--measure);
+    color: var(--ink-soft);
+    font-size: var(--step--1);
+  }
+  @media (min-width: 52rem) {
+    .gfields > div {
+      grid-template-columns: minmax(14rem, 1fr) minmax(0, 1.4fr);
+      gap: var(--space-l);
+    }
+  }
+
+  .gtypes {
+    display: grid;
+    gap: var(--space-m);
+    margin-top: var(--space-m);
+  }
+  .gtype {
+    padding: var(--space-m);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-raised);
+    scroll-margin-top: 5rem;
+  }
+  .gtype[hidden] {
+    display: none;
+  }
+  .gtype:target {
+    border-color: var(--margin);
+    box-shadow: 0 0 0 2px var(--margin);
+  }
+  .gtype__name {
+    margin-bottom: var(--space-2xs);
+    font-family: var(--font-figures);
+    font-size: var(--step-0);
+    font-weight: 600;
+  }
+  .gtype__kind {
+    margin-right: var(--space-2xs);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .gtype__desc {
+    max-width: var(--measure);
+    margin: 0 0 var(--space-xs);
+    color: var(--ink-soft);
+  }
+</style>
