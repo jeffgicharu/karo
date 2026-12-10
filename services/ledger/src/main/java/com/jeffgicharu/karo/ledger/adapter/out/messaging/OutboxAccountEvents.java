@@ -27,10 +27,12 @@ class OutboxAccountEvents implements AccountEvents {
 
     private final Outbox outbox;
     private final JdbcClient jdbc;
+    private final java.time.Clock clock;
 
-    OutboxAccountEvents(Outbox outbox, JdbcClient jdbc) {
+    OutboxAccountEvents(Outbox outbox, JdbcClient jdbc, java.time.Clock clock) {
         this.outbox = outbox;
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -115,8 +117,9 @@ class OutboxAccountEvents implements AccountEvents {
             return;
         }
         var event = jdbc.sql("""
-                        select sc.name as school_name, s.admission_number, s.full_name, a.balance_minor,
-                               (select ca.account_number from collection_account ca
+                        select sc.name as school_name, s.admission_number, s.full_name,
+                               """ + com.jeffgicharu.karo.ledger.reports.Reports.OVERDUE + """
+                               , (select ca.account_number from collection_account ca
                                 where ca.school_id = sc.id and ca.channel = 'MPESA_PAYBILL'
                                 order by ca.created_at limit 1) as paybill,
                                r.requested_at
@@ -129,6 +132,9 @@ class OutboxAccountEvents implements AccountEvents {
                 .param("school", schoolId)
                 .param("student", studentId)
                 .param("run", reminderRunId)
+                .param(
+                        "today",
+                        java.time.LocalDate.now(clock.withZone(com.jeffgicharu.karo.ledger.reports.Reports.NAIROBI)))
                 .query((rs, n) -> new FeeReminderRequested(
                         reminderRunId,
                         schoolId,
@@ -136,7 +142,7 @@ class OutboxAccountEvents implements AccountEvents {
                         studentId,
                         rs.getString("admission_number"),
                         rs.getString("full_name"),
-                        rs.getLong("balance_minor"),
+                        rs.getLong("overdue_minor"),
                         "KES",
                         rs.getString("paybill"),
                         rs.getString("admission_number"),

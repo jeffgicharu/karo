@@ -165,7 +165,12 @@ class StudentController {
             @PathVariable UUID studentId,
             @Valid @RequestBody NewCharge charge) {
         long total = billing.charge(
-                caller.requireSchool(), studentId, charge.description(), charge.amountMinor(), caller.subject());
+                caller.requireSchool(),
+                studentId,
+                charge.description(),
+                charge.amountMinor(),
+                charge.dueOn(),
+                caller.subject());
         return Map.of("amountMinor", total);
     }
 
@@ -242,9 +247,11 @@ class StudentController {
             List<@Valid NewGuardian> guardians,
             List<String> optionalItems) {}
 
+    /** @param dueOn when the family must pay by; in two weeks if left out */
     record NewCharge(
             @NotBlank @Size(max = 140) String description,
-            @NotNull @Positive Long amountMinor) {}
+            @NotNull @Positive Long amountMinor,
+            java.time.LocalDate dueOn) {}
 
     record NewCredit(
             @NotNull Billing.CreditKind kind,

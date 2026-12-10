@@ -2,6 +2,8 @@ package com.jeffgicharu.karo.ledger.parents;
 
 import com.jeffgicharu.karo.ledger.billing.Statements;
 import com.jeffgicharu.karo.ledger.setup.NotFoundException;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,8 +20,10 @@ public class ParentView {
 
     private final JdbcClient jdbc;
     private final Statements statements;
+    private final Clock clock;
 
-    public ParentView(JdbcClient jdbc, Statements statements) {
+    public ParentView(JdbcClient jdbc, Statements statements, Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
         this.statements = statements;
     }
@@ -39,6 +43,9 @@ public class ParentView {
                         select distinct s.id, s.school_id, sc.name as school_name, s.admission_number, s.full_name,
                                coalesce(c.name || coalesce(' ' || c.stream, ''), '') as class_name,
                                a.balance_minor,
+                               """ + com.jeffgicharu.karo.ledger.reports.Reports.OVERDUE + """
+                               , (select min(i.due_on) from invoice i
+                                  where i.student_id = s.id and i.due_on > :today) as next_due_on,
                                (select ca.account_number from collection_account ca
                                 where ca.school_id = s.school_id and ca.channel = 'MPESA_PAYBILL'
                                 order by ca.created_at limit 1) as paybill
@@ -52,6 +59,7 @@ public class ParentView {
                         order by sc.name, s.full_name
                         """)
                 .param("phone", phone)
+                .param("today", LocalDate.now(clock.withZone(com.jeffgicharu.karo.ledger.reports.Reports.NAIROBI)))
                 .query((rs, n) -> new Child(
                         rs.getObject("id", UUID.class),
                         rs.getObject("school_id", UUID.class),
@@ -60,6 +68,10 @@ public class ParentView {
                         rs.getString("full_name"),
                         rs.getString("class_name"),
                         rs.getLong("balance_minor"),
+                        rs.getLong("overdue_minor"),
+                        rs.getLong("balance_minor") > rs.getLong("overdue_minor")
+                                ? rs.getObject("next_due_on", LocalDate.class)
+                                : null,
                         rs.getString("paybill")))
                 .list();
     }
@@ -74,7 +86,9 @@ public class ParentView {
     }
 
     /**
-     * @param balanceMinor positive when fees are owed, negative when paid ahead
+     * @param balanceMinor positive when fees are owed, negative when paid ahead; includes fees not due yet
+     * @param overdueMinor the part of the balance past its due date
+     * @param nextDueOn when the part not yet due falls due; null if nothing is owed ahead
      * @param paybill the school's M-Pesa paybill; the account number to use is the admission number
      */
     public record Child(
@@ -85,5 +99,7 @@ public class ParentView {
             String fullName,
             String className,
             long balanceMinor,
+            long overdueMinor,
+            LocalDate nextDueOn,
             String paybill) {}
 }

@@ -2,14 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Copy } from "lucide-react";
 import { useAnnounce } from "../components/Announcer";
 import { Link } from "react-router";
-import { balanceWords } from "../api/format";
+import { balanceWords, overdueWords } from "../api/format";
 import { graphql } from "../api/graphql";
 import type { Child } from "../api/types";
 import { Balance } from "../components/Money";
 import { PageHeader } from "../components/PageHeader";
 import { Empty, ErrorState, Loading } from "../components/States";
 
-const CHILDREN = `{ myChildren { studentId schoolName admissionNumber fullName className balanceMinor paybill } }`;
+const CHILDREN = `{ myChildren { studentId schoolName admissionNumber fullName className balanceMinor overdueMinor nextDueOn paybill } }`;
 
 export function Family() {
   const query = useQuery({ queryKey: ["my-children"], queryFn: () => graphql<{ myChildren: Child[] }>(CHILDREN) });
@@ -37,6 +37,7 @@ export function Family() {
               <p className="child-card__balance">
                 <Balance minor={child.balanceMinor} />
               </p>
+              {child.balanceMinor > 0 && <p className="muted">{overdueWords(child.balanceMinor, child.overdueMinor, child.nextDueOn)}</p>}
               <HowToPay child={child} />
               <Link to={"/family/" + child.studentId} className="button button--secondary">
                 Statement and receipts<span className="visually-hidden"> for {child.fullName}</span>

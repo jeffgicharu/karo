@@ -31,9 +31,9 @@ type Query {
     classes: [SchoolClass!]!
     "Terms, newest first."
     terms: [Term!]!
-    "Students who owe money, most owed first."
+    "Students with fees past their due date, most overdue first."
     arrears(classId: ID, minimumBalanceMinor: Long, page: Int! = 0, size: Int! = 25): ArrearsPage!
-    "Arrears grouped by how long the oldest unpaid fee has been owed."
+    "Arrears grouped by how long the oldest overdue fee has been overdue."
     arrearsAgeing: [AgeingBucket!]!
     "Billed, collected and outstanding for a term, by class. Without termId, the current term."
     termSummary(termId: ID): TermSummary
@@ -45,6 +45,8 @@ type Query {
     auditLog(filter: AuditFilter, page: Int! = 0, size: Int! = 25): AuditPage!
     "When fee reminders were last sent, and when the next round may go."
     reminderStatus: ReminderStatus!
+    "When the rules apply a payment on their own."
+    matchingThresholds: MatchingThresholds!
 
     # Parents. Children come from the verified phone number in the parent's sign-in.
 
@@ -77,8 +79,14 @@ type QueueSummary {
 }
 
 type ArrearsSummary {
+    "Students with fees past their due date."
     students: Int!
+    "Overdue: fees past their due date and still unpaid."
     owedMinor: Long!
+    "Owed but not due yet, such as next term's fees invoiced ahead."
+    upcomingMinor: Long!
+    "When the fees not due yet fall due; null when nothing is owed ahead."
+    upcomingDueOn: Date
 }
 
 type DayCollection {
@@ -87,7 +95,7 @@ type DayCollection {
     receivedMinor: Long!
     "Already applied to students."
     appliedMinor: Long!
-    "Not applied yet: in the review queue or waiting for a refund."
+    "Not applied yet: in the review queue or waiting for a refund. Refunds already paid are in neither figure."
     waitingMinor: Long!
     byChannel: [ChannelTotal!]!
 }
@@ -137,7 +145,7 @@ type ClassCollection {
 }
 
 input PaymentFilter {
-    "MATCHED, PARTIALLY_ALLOCATED, UNMATCHED or REFUND_REQUESTED."
+    "MATCHED, PARTIALLY_ALLOCATED, UNMATCHED, REFUND_REQUESTED or REFUNDED."
     status: String
     channel: String
     from: Date
@@ -163,8 +171,14 @@ type Payment {
     "May be partly hidden, as M-Pesa sends it."
     payerPhone: String
     narrative: String
-    "MATCHED, PARTIALLY_ALLOCATED, UNMATCHED or REFUND_REQUESTED."
+    "MATCHED, PARTIALLY_ALLOCATED, UNMATCHED, REFUND_REQUESTED or REFUNDED."
     status: String!
+    "What the school paid back to the payer."
+    refundedMinor: Long!
+    "When the refund was paid."
+    refundedOn: Date
+    "The M-Pesa reversal's transaction code, or the bank's reference."
+    refundReference: String
     "Only filled in for the review queue and a single payment."
     suggestions: [Suggestion!]!
 }
@@ -186,6 +200,8 @@ type Share {
     admissionNumber: String!
     fullName: String!
     amountMinor: Long!
+    "What the student owes now, before this payment; negative when in credit."
+    balanceMinor: Long!
 }
 
 type ReviewQueuePage {
@@ -210,6 +226,26 @@ type PaymentDetail {
     payment: Payment!
     allocations: [Allocation!]!
     decisions: [Decision!]!
+    "An earlier payment of the same amount from the same payer in the day before; null when there is none."
+    possibleDuplicateOf: DuplicateHint
+    "Whether the payer's number belongs to a guardian at the school; null when no number came with the payment."
+    payerIsGuardian: Boolean
+}
+
+type DuplicateHint {
+    paymentId: ID!
+    externalReference: String!
+    paidAt: DateTime!
+    "How long before this payment the earlier one was made."
+    minutesEarlier: Int!
+}
+
+"When the rules apply a payment on their own, without a person."
+type MatchingThresholds {
+    "The lowest confidence applied automatically, from 0 to 1."
+    autoApplyConfidence: Float!
+    "How far ahead of the next most likely student the best one must be, from 0 to 1."
+    autoApplyMargin: Float!
 }
 
 type Allocation {
@@ -222,17 +258,22 @@ type Allocation {
     method: String!
     confidence: Float
     reason: String!
+    "The sign-in of whoever decided, or system:matching for the rules."
     decidedBy: String!
+    "Who decided, as the audit log names them: Peter Otieno, or Automatic matching."
+    decidedByName: String!
     decidedAt: DateTime!
     reversedAt: DateTime
     receiptNumber: String
 }
 
 type Decision {
-    "REFUND_REQUESTED, ALLOCATION_REVERSED or SUGGESTION_DISMISSED."
+    "REFUND_REQUESTED, REFUND_PAID, ALLOCATION_REVERSED or SUGGESTION_DISMISSED."
     action: String!
     reason: String!
     decidedBy: String!
+    "Who decided, as the audit log names them."
+    decidedByName: String!
     decidedAt: DateTime!
 }
 
@@ -249,8 +290,10 @@ type StudentRow {
     fullName: String!
     className: String
     active: Boolean!
-    "Positive when fees are owed, negative when paid ahead."
+    "Everything owed, including fees not due yet. Positive when fees are owed, negative when paid ahead."
     balanceMinor: Long!
+    "The part of the balance past its due date."
+    overdueMinor: Long!
 }
 
 type StudentDetail {
@@ -277,8 +320,10 @@ type StatementLine {
     type: String!
     "As recorded in the journal."
     description: String!
-    "As a family reads it, such as Term 3 2026 fees · INV-000003."
+    "As a family reads it, such as Term 1 2027 fees · INV-000003 · due 5 Jan 2027."
     details: String!
+    "When an invoice or charge must be paid by; null for other lines."
+    dueOn: Date
     chargedMinor: Long!
     paidMinor: Long!
     balanceAfterMinor: Long!
@@ -314,6 +359,7 @@ type ArrearsPage {
     page: Int!
     size: Int!
     total: Long!
+    "What is overdue across every student in the list."
     owedMinor: Long!
 }
 
@@ -322,9 +368,13 @@ type ArrearsRow {
     admissionNumber: String!
     fullName: String!
     className: String
+    "Everything the student owes, including fees not due yet."
     balanceMinor: Long!
-    "When the oldest fee still unpaid was issued."
+    "The part past its due date."
+    overdueMinor: Long!
+    "When the oldest overdue fee fell due."
     oldestUnpaidOn: Date
+    "Days since then."
     daysOwing: Int!
     guardianName: String
     guardianPhone: String
@@ -349,6 +399,7 @@ type MatchingStatistics {
     "Applied by a bursar who accepted the AI assistant's suggestion."
     aiAssisted: Int!
     waiting: Int!
+    "Flagged for refund, whether or not the refund has been paid yet."
     refundRequested: Int!
     "Payments the AI assistant made a suggestion for."
     aiSuggested: Int!
@@ -398,7 +449,12 @@ type Child {
     admissionNumber: String!
     fullName: String!
     className: String
+    "Everything owed, including fees not due yet."
     balanceMinor: Long!
+    "The part of the balance past its due date."
+    overdueMinor: Long!
+    "When the part not yet due falls due; null if nothing is owed ahead."
+    nextDueOn: Date
     "Pay into this M-Pesa paybill with the admission number as the account."
     paybill: String
 }

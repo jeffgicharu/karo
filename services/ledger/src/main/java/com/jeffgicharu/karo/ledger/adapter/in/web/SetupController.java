@@ -105,9 +105,16 @@ class SetupController {
             summary = "Issue the term's invoices",
             description = "Invoices every active student in each class with a fee structure. Students who already"
                     + " have this term's invoice are skipped, so the call can be repeated safely.")
-    Billing.InvoiceRun issueInvoices(@AuthenticationPrincipal KaroPrincipal caller, @PathVariable UUID termId) {
-        return billing.issueTermInvoices(caller.requireSchool(), termId, caller.subject());
+    Billing.InvoiceRun issueInvoices(
+            @AuthenticationPrincipal KaroPrincipal caller,
+            @PathVariable UUID termId,
+            @RequestBody(required = false) InvoiceRequest request) {
+        return billing.issueTermInvoices(
+                caller.requireSchool(), termId, request == null ? null : request.dueOn(), caller.subject());
     }
+
+    /** @param dueOn when families must pay by; the day the term starts if left out */
+    record InvoiceRequest(LocalDate dueOn) {}
 
     record ClassView(UUID id, String name, String stream, String displayName) {
         static ClassView of(SchoolClass c) {

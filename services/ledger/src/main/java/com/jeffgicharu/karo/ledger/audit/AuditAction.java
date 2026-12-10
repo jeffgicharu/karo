@@ -5,6 +5,7 @@ public enum AuditAction {
     PAYMENT_ALLOCATED("Payment applied"),
     ALLOCATION_REVERSED("Payment taken back"),
     REFUND_REQUESTED("Refund requested"),
+    REFUND_PAID("Refund paid"),
     SUGGESTION_DISMISSED("Suggestion dismissed"),
     REMINDERS_REQUESTED("Reminders sent"),
     INVOICES_ISSUED("Term invoices issued"),

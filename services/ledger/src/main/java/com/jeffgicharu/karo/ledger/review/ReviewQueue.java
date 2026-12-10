@@ -179,7 +179,8 @@ public class ReviewQueue {
                 .withSuggestions(suggestions.active(schoolId, paymentId));
         List<AllocationView> allocations = jdbc.sql("""
                         select a.id, a.student_id, s.admission_number, s.full_name, a.amount_minor, a.method, a.confidence,
-                               a.reason, a.decided_by, a.decided_at, a.reversed_at, a.receipt_number
+                               a.reason, a.decided_by, a.decided_at, a.reversed_at, a.receipt_number,
+                               """ + DECIDED_BY_NAME + """
                         from payment_allocation a join student s on s.id = a.student_id
                         where a.school_id = :school and a.payment_id = :payment
                         order by a.decided_at
@@ -198,6 +199,7 @@ public class ReviewQueue {
                                 : rs.getBigDecimal("confidence").doubleValue(),
                         rs.getString("reason"),
                         rs.getString("decided_by"),
+                        name(rs.getString("decided_by"), rs.getString("decided_by_name")),
                         rs.getTimestamp("decided_at").toInstant(),
                         rs.getTimestamp("reversed_at") == null
                                 ? null
@@ -205,8 +207,10 @@ public class ReviewQueue {
                         rs.getString("receipt_number")))
                 .list();
         List<DecisionView> decisions = jdbc.sql("""
-                        select action, reason, decided_by, decided_at from payment_decision
-                        where school_id = :school and payment_id = :payment order by decided_at
+                        select a.action, a.reason, a.decided_by, a.decided_at,
+                               """ + DECIDED_BY_NAME + """
+                        from payment_decision a
+                        where a.school_id = :school and a.payment_id = :payment order by a.decided_at
                         """)
                 .param("school", schoolId)
                 .param("payment", paymentId)
@@ -214,9 +218,59 @@ public class ReviewQueue {
                         rs.getString("action"),
                         rs.getString("reason"),
                         rs.getString("decided_by"),
+                        name(rs.getString("decided_by"), rs.getString("decided_by_name")),
                         rs.getTimestamp("decided_at").toInstant()))
                 .list();
-        return new PaymentDetail(summary, allocations, decisions);
+        return new PaymentDetail(
+                summary,
+                allocations,
+                decisions,
+                earlierTwin(schoolId, paymentId),
+                payerIsGuardian(schoolId, paymentId));
+    }
+
+    /**
+     * The payment this one may repeat: the same amount from the same payer (by phone, or by name when the bank
+     * gives no phone) in the day before it. Parents sometimes pay twice when the first M-Pesa message is slow.
+     */
+    private DuplicateHint earlierTwin(UUID schoolId, UUID paymentId) {
+        return jdbc.sql("""
+                        select o.id, o.external_reference, o.paid_at,
+                               extract(epoch from p.paid_at - o.paid_at) / 60 as minutes
+                        from payment p
+                        join payment o on o.school_id = p.school_id and o.id <> p.id
+                             and o.amount_minor = p.amount_minor
+                             and o.paid_at <= p.paid_at and o.paid_at > p.paid_at - interval '1 day'
+                             and (o.payer_phone_hash = p.payer_phone_hash
+                                  or (p.payer_phone_hash is null and o.payer_name = p.payer_name))
+                        where p.id = :payment and p.school_id = :school
+                        order by o.paid_at desc, o.id
+                        limit 1
+                        """)
+                .param("payment", paymentId)
+                .param("school", schoolId)
+                .query((rs, n) -> new DuplicateHint(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("external_reference"),
+                        rs.getTimestamp("paid_at").toInstant(),
+                        (int) Math.round(rs.getDouble("minutes"))))
+                .optional()
+                .orElse(null);
+    }
+
+    /** Whether the payer's number belongs to one of the school's guardians; null when the payment carries none. */
+    private Boolean payerIsGuardian(UUID schoolId, UUID paymentId) {
+        return jdbc.sql("""
+                        select case when p.payer_phone_hash is null then null
+                                    else exists (select 1 from guardian g where g.school_id = p.school_id
+                                                 and g.phone_hash = p.payer_phone_hash) end
+                        from payment p where p.id = :payment and p.school_id = :school
+                        """)
+                .param("payment", paymentId)
+                .param("school", schoolId)
+                .query(Boolean.class)
+                .optional()
+                .orElse(null);
     }
 
     /**
@@ -374,6 +428,98 @@ public class ReviewQueue {
                 decidedBy);
     }
 
+    /**
+     * Records that the school has paid back a payment flagged for refund: by reversing it in M-Pesa or from its
+     * bank. The money leaves unapplied receipts and the account it arrived in, and the payment is closed.
+     *
+     * @param reference the M-Pesa reversal's transaction code, or the bank's reference for the transfer
+     * @param paidOn the day the money went back
+     */
+    @Transactional
+    public void recordRefund(
+            UUID schoolId,
+            UUID paymentId,
+            String reference,
+            java.time.LocalDate paidOn,
+            String note,
+            String decidedBy) {
+        java.time.LocalDate today = java.time.LocalDate.now(clock.withZone(java.time.ZoneId.of("Africa/Nairobi")));
+        if (paidOn.isAfter(today)) {
+            throw new AllocationRejectedException("A refund cannot be recorded before the day it is paid");
+        }
+        var payment = jdbc.sql("""
+                        select channel, external_reference, unallocated_minor, paid_at from payment
+                        where id = :id and school_id = :school and status = 'REFUND_REQUESTED'
+                        for update
+                        """)
+                .param("id", paymentId)
+                .param("school", schoolId)
+                .query((rs, n) -> new Object[] {
+                    rs.getString("channel"),
+                    rs.getString("external_reference"),
+                    rs.getLong("unallocated_minor"),
+                    rs.getTimestamp("paid_at").toInstant()
+                })
+                .optional()
+                .orElseThrow(
+                        () -> new AllocationRejectedException("Only a payment flagged for refund can be refunded"));
+        String channel = (String) payment[0];
+        String code = (String) payment[1];
+        long amount = (long) payment[2];
+        if (paidOn.isBefore(
+                java.time.LocalDate.ofInstant((Instant) payment[3], java.time.ZoneId.of("Africa/Nairobi")))) {
+            throw new AllocationRejectedException("A refund cannot be paid before the payment arrived");
+        }
+        var collection = com.jeffgicharu.karo.ledger.domain.school.CollectionChannel.of(
+                        com.jeffgicharu.karo.events.PaymentChannel.valueOf(channel))
+                .ledgerAccount();
+        boolean mpesa = "MPESA_C2B".equals(channel);
+        journal.post(new JournalEntryDraft(
+                schoolId,
+                EntryType.REFUND,
+                "Refund of payment " + code + (mpesa ? ", M-Pesa reversal " : ", bank reference ") + reference,
+                clock.instant(),
+                decidedBy,
+                "PAYMENT",
+                paymentId,
+                List.of(
+                        PostingLine.debit(accounts.idOf(schoolId, ChartOfAccounts.UNAPPLIED_RECEIPTS), amount),
+                        PostingLine.credit(accounts.idOf(schoolId, collection), amount))));
+        jdbc.sql("""
+                        update payment set status = 'REFUNDED', unallocated_minor = 0, refunded_minor = :amount,
+                               refunded_on = :paidOn, refund_reference = :reference
+                        where id = :id and school_id = :school
+                        """)
+                .param("amount", amount)
+                .param("paidOn", paidOn)
+                .param("reference", reference)
+                .param("id", paymentId)
+                .param("school", schoolId)
+                .update();
+        String reason = (mpesa ? "Reversed in M-Pesa, " : "Paid back from the bank, reference ")
+                + reference
+                + (note == null || note.isBlank() ? "" : ". " + note.trim());
+        decide(
+                schoolId,
+                paymentId,
+                "REFUND_PAID",
+                reason,
+                decidedBy,
+                Map.of("reference", reference, "paidOn", paidOn.toString(), "amountMinor", amount));
+        audit.record(
+                schoolId,
+                AuditAction.REFUND_PAID,
+                "PAYMENT",
+                paymentId,
+                AuditTrail.kes(amount) + " of payment " + code + " refunded on " + paidOn.format(REFUND_DAY)
+                        + (mpesa ? ", M-Pesa reversal " : ", bank reference ") + reference,
+                null,
+                decidedBy);
+    }
+
+    private static final java.time.format.DateTimeFormatter REFUND_DAY =
+            java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.UK);
+
     private void decide(
             UUID schoolId, UUID paymentId, String action, String reason, String decidedBy, Map<String, ?> details) {
         jdbc.sql("""
@@ -394,7 +540,8 @@ public class ReviewQueue {
 
     private static final String PAYMENT_SELECT = """
             select id, channel, collection_account, external_reference, account_reference, amount_minor,
-                   unallocated_minor, paid_at, payer_name, payer_phone, narrative, status
+                   unallocated_minor, paid_at, payer_name, payer_phone, narrative, status, refunded_minor, refunded_on,
+                   refund_reference
             from payment
             """;
 
@@ -412,6 +559,9 @@ public class ReviewQueue {
                 rs.getString("payer_phone"),
                 rs.getString("narrative"),
                 rs.getString("status"),
+                rs.getLong("refunded_minor"),
+                rs.getObject("refunded_on", java.time.LocalDate.class),
+                rs.getString("refund_reference"),
                 List.of());
     }
 
@@ -430,6 +580,9 @@ public class ReviewQueue {
             String payerPhone,
             String narrative,
             String status,
+            long refundedMinor,
+            java.time.LocalDate refundedOn,
+            String refundReference,
             List<PaymentSuggestions.StoredSuggestion> suggestions) {
 
         PaymentSummary withSuggestions(List<PaymentSuggestions.StoredSuggestion> found) {
@@ -446,6 +599,9 @@ public class ReviewQueue {
                     payerPhone,
                     narrative,
                     status,
+                    refundedMinor,
+                    refundedOn,
+                    refundReference,
                     found);
         }
     }
@@ -453,6 +609,21 @@ public class ReviewQueue {
     /** @param waitingMinor the total not yet applied across the queue: the school's unapplied receipts */
     public record QueuePage(List<PaymentSummary> items, int page, int size, long total, long waitingMinor) {}
 
+    /**
+     * Who made a decision, by name: the name the audit log recorded for the same person, so the payment's page
+     * and the audit log agree. For a query whose table alias {@code a} has school_id and decided_by.
+     */
+    private static final String DECIDED_BY_NAME = """
+            (select e.actor_name from audit_event e
+             where e.school_id = a.school_id and e.actor = a.decided_by
+             order by e.occurred_at desc limit 1) as decided_by_name
+            """;
+
+    private static String name(String actor, String recorded) {
+        return recorded != null ? recorded : AuditTrail.nameOf(actor);
+    }
+
+    /** @param decidedByName who decided, as the audit log names them: Peter Otieno, or Automatic matching */
     public record AllocationView(
             UUID id,
             UUID studentId,
@@ -463,12 +634,25 @@ public class ReviewQueue {
             Double confidence,
             String reason,
             String decidedBy,
+            String decidedByName,
             Instant decidedAt,
             Instant reversedAt,
             String receiptNumber) {}
 
-    public record DecisionView(String action, String reason, String decidedBy, Instant decidedAt) {}
+    public record DecisionView(
+            String action, String reason, String decidedBy, String decidedByName, Instant decidedAt) {}
 
+    /**
+     * @param possibleDuplicateOf an earlier payment this one may repeat; null when there is none
+     * @param payerIsGuardian whether the payer's number belongs to a guardian; null when no number came with it
+     */
     public record PaymentDetail(
-            PaymentSummary payment, List<AllocationView> allocations, List<DecisionView> decisions) {}
+            PaymentSummary payment,
+            List<AllocationView> allocations,
+            List<DecisionView> decisions,
+            DuplicateHint possibleDuplicateOf,
+            Boolean payerIsGuardian) {}
+
+    /** @param minutesEarlier how long before this payment the earlier one was made */
+    public record DuplicateHint(UUID paymentId, String externalReference, Instant paidAt, int minutesEarlier) {}
 }

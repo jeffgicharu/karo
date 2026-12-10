@@ -2,12 +2,17 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Words } from "./Words";
 
-/** A list row for phones: the essentials on one line, the rest small beneath, the whole row a link. */
+/**
+ * A list row for phones: the essentials on one line, the rest small beneath, and the whole row a link when the
+ * row has a page of its own.
+ */
 export interface CompactRow {
-  to: string;
+  to?: string | undefined;
   title: ReactNode;
   figure: ReactNode;
   detail: ReactNode;
+  /** A last, smaller line, such as who did something. */
+  meta?: ReactNode;
 }
 
 export interface Column<T> {
@@ -83,17 +88,27 @@ export function LedgerTable<T>({
         <ul className="compact-list" aria-label={caption}>
           {rows.map((row) => {
             const item = compact(row);
+            const body = (
+              <>
+                <span className="compact-row__main">
+                  <span className="compact-row__title">{item.title}</span>
+                  <span className="compact-row__figure">{item.figure}</span>
+                </span>
+                <span className="compact-row__detail">
+                  {typeof item.detail === "string" ? <Words text={item.detail} /> : item.detail}
+                </span>
+                {item.meta && <span className="compact-row__meta">{item.meta}</span>}
+              </>
+            );
             return (
               <li key={rowKey(row)}>
-                <Link to={item.to} className="compact-row">
-                  <span className="compact-row__main">
-                    <span className="compact-row__title">{item.title}</span>
-                    <span>{item.figure}</span>
-                  </span>
-                  <span className="compact-row__detail">
-                    {typeof item.detail === "string" ? <Words text={item.detail} /> : item.detail}
-                  </span>
-                </Link>
+                {item.to ? (
+                  <Link to={item.to} className="compact-row">
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="compact-row compact-row--plain">{body}</div>
+                )}
               </li>
             );
           })}

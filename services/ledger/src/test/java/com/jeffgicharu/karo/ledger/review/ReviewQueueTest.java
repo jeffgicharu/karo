@@ -176,6 +176,55 @@ class ReviewQueueTest {
     }
 
     @Test
+    void recordsTheRefundOnceTheSchoolHasPaidItAndClosesThePayment() throws Exception {
+        UUID payment = receive("FEES", null, 500_000);
+        String today =
+                java.time.LocalDate.now(java.time.ZoneId.of("Africa/Nairobi")).toString();
+        mvc.perform(post("/payments/{id}/refund", payment)
+                        .header("Authorization", bursar)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reference\":\"TLR8XK21QZ\",\"paidOn\":\"" + today + "\"}"))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(post("/payments/{id}/refund-request", payment)
+                        .header("Authorization", bursar)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Paid to the wrong paybill\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/payments/{id}/refund", payment)
+                        .header("Authorization", bursar)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reference\":\"TLR8XK21QZ\",\"paidOn\":\"2099-01-01\"}"))
+                .andExpect(status().isUnprocessableContent());
+
+        mvc.perform(post("/payments/{id}/refund", payment)
+                        .header("Authorization", bursar)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reference\":\"TLR8XK21QZ\",\"paidOn\":\"" + today + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.payment.status").value("REFUNDED"))
+                .andExpect(jsonPath("$.payment.unallocatedMinor").value(0))
+                .andExpect(jsonPath("$.payment.refundedMinor").value(500_000))
+                .andExpect(jsonPath("$.payment.refundedOn").value(today))
+                .andExpect(jsonPath("$.payment.refundReference").value("TLR8XK21QZ"))
+                .andExpect(jsonPath("$.decisions[1].action").value("REFUND_PAID"))
+                .andExpect(jsonPath("$.decisions[1].reason").value("Reversed in M-Pesa, TLR8XK21QZ"))
+                .andExpect(jsonPath("$.decisions[1].decidedByName").isNotEmpty());
+
+        long held = jdbc.sql("""
+                        select coalesce(sum(case l.side when 'C' then l.amount_minor else -l.amount_minor end), 0)
+                        from journal_line l join journal_entry e on e.id = l.entry_id
+                        join ledger_account a on a.id = l.ledger_account_id
+                        where e.source_id = :payment and a.code = '2100'
+                        """).param("payment", payment).query(Long.class).single();
+        assertThat(held).as("nothing of the payment is held any more").isZero();
+        mvc.perform(post("/payments/{id}/refund", payment)
+                        .header("Authorization", bursar)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reference\":\"TLR8XK21QZ\",\"paidOn\":\"" + today + "\"}"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void refusesToApplyMoreThanThePaymentHasLeft() throws Exception {
         UUID payment = receive("FEES", null, 500_000);
 

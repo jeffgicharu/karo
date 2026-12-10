@@ -11,5 +11,7 @@ public enum EntryType {
     /** A discount, bursary or other reduction of what a student owes. */
     CREDIT,
     /** The exact opposite of an earlier entry, which stays in the ledger unchanged. */
-    REVERSAL
+    REVERSAL,
+    /** Money the school paid back to a payer, out of the account it arrived in. */
+    REFUND
 }

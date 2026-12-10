@@ -55,6 +55,8 @@ export interface Share {
   admissionNumber: string;
   fullName: string;
   amountMinor: number;
+  /** What the student owes now, before this payment; negative when in credit. */
+  balanceMinor?: number;
 }
 
 export interface Suggestion {
@@ -79,6 +81,11 @@ export interface Payment {
   payerPhone: string | null;
   narrative: string | null;
   status: string;
+  /** What the school paid back to the payer. */
+  refundedMinor?: number;
+  refundedOn?: string | null;
+  /** The M-Pesa reversal's transaction code, or the bank's reference. */
+  refundReference?: string | null;
   suggestions: Suggestion[];
 }
 
@@ -92,6 +99,8 @@ export interface Allocation {
   confidence: number | null;
   reason: string;
   decidedBy: string;
+  /** Who decided, as the audit log names them: Peter Otieno, or Automatic matching. */
+  decidedByName: string;
   decidedAt: string;
   reversedAt: string | null;
   receiptNumber: string | null;
@@ -101,13 +110,30 @@ export interface Decision {
   action: string;
   reason: string;
   decidedBy: string;
+  decidedByName: string;
   decidedAt: string;
+}
+
+export interface DuplicateHint {
+  paymentId: string;
+  externalReference: string;
+  paidAt: string;
+  minutesEarlier: number;
 }
 
 export interface PaymentDetail {
   payment: Payment;
   allocations: Allocation[];
   decisions: Decision[];
+  /** An earlier payment of the same amount from the same payer, in the day before. */
+  possibleDuplicateOf: DuplicateHint | null;
+  /** Whether the payer's phone belongs to a guardian; null when no phone came with the payment. */
+  payerIsGuardian: boolean | null;
+}
+
+export interface MatchingThresholds {
+  autoApplyConfidence: number;
+  autoApplyMargin: number;
 }
 
 export interface StudentRow {
@@ -116,7 +142,10 @@ export interface StudentRow {
   fullName: string;
   className: string | null;
   active: boolean;
+  /** Everything owed, including fees not due yet; negative when paid ahead. */
   balanceMinor: number;
+  /** The part past its due date. */
+  overdueMinor: number;
 }
 
 export interface Guardian {
@@ -157,6 +186,8 @@ export interface ArrearsRow {
   fullName: string;
   className: string | null;
   balanceMinor: number;
+  overdueMinor: number;
+  /** When the oldest overdue fee fell due. */
   oldestUnpaidOn: string | null;
   daysOwing: number;
   guardianName: string | null;
@@ -208,5 +239,8 @@ export interface Child {
   fullName: string;
   className: string | null;
   balanceMinor: number;
+  overdueMinor: number;
+  /** When the part not yet due falls due. */
+  nextDueOn: string | null;
   paybill: string | null;
 }

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { balanceWords } from "../api/format";
+import { overdueWords } from "../api/format";
 import { graphql } from "../api/graphql";
 import type { Child as ChildData, Receipt, StatementLine } from "../api/types";
 import { Balance } from "../components/Money";
@@ -12,7 +12,7 @@ import { HowToPay } from "./Family";
 
 const CHILD = `query($id: ID!) {
   myChild(id: $id) {
-    child { studentId schoolName admissionNumber fullName className balanceMinor paybill }
+    child { studentId schoolName admissionNumber fullName className balanceMinor overdueMinor nextDueOn paybill }
     statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor items { description amountMinor } }
     receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
   }
@@ -39,7 +39,7 @@ export function Child() {
           <PageHeader
             title={detail.child.fullName}
             eyebrow={detail.child.schoolName + (detail.child.className ? " · " + detail.child.className : "")}
-            description={balanceWords(detail.child.balanceMinor)}
+            description={overdueWords(detail.child.balanceMinor, detail.child.overdueMinor, detail.child.nextDueOn)}
             actions={
               <a
                 className="button button--secondary"

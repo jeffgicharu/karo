@@ -17,6 +17,7 @@ import com.jeffgicharu.karo.ledger.setup.NotFoundException;
 import com.jeffgicharu.karo.ledger.setup.SchoolSetup;
 import com.jeffgicharu.karo.ledger.setup.SetupRuleException;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class Billing {
 
     private static final Logger log = LoggerFactory.getLogger(Billing.class);
+
+    /** How long a family has to pay a one-off charge, unless the bursar sets a date. */
+    public static final int CHARGE_DAYS_TO_PAY = 14;
+
+    private static final java.time.format.DateTimeFormatter DUE =
+            java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.UK);
 
     private final SchoolSetup setup;
     private final Students students;
@@ -77,7 +84,17 @@ public class Billing {
      * students join. Each invoice commits on its own.
      */
     public InvoiceRun issueTermInvoices(UUID schoolId, UUID termId, String issuedBy) {
+        return issueTermInvoices(schoolId, termId, null, issuedBy);
+    }
+
+    /**
+     * As {@link #issueTermInvoices(UUID, UUID, String)}, due on the given day: by default the day the term
+     * starts, or today if the term has already started.
+     */
+    public InvoiceRun issueTermInvoices(UUID schoolId, UUID termId, LocalDate dueOn, String issuedBy) {
         AcademicTerm term = setup.term(schoolId, termId);
+        LocalDate today = today();
+        LocalDate due = dueOn != null ? dueOn : term.startsOn().isAfter(today) ? term.startsOn() : today;
         Map<UUID, FeeItem> items =
                 setup.feeItems(schoolId).stream().collect(Collectors.toMap(FeeItem::id, Function.identity()));
         int issued = 0;
@@ -98,7 +115,7 @@ public class Billing {
                     .list();
             for (UUID studentId : classStudents) {
                 Long total = transactions.execute(
-                        status -> issueTermInvoice(schoolId, term, structure, items, studentId, issuedBy));
+                        status -> issueTermInvoice(schoolId, term, structure, items, studentId, due, issuedBy));
                 if (total == null || total == 0) {
                     skipped++;
                 } else {
@@ -110,7 +127,7 @@ public class Billing {
         log.info("Issued {} term invoices for {} ({} skipped)", issued, term.name(), skipped);
         if (issued > 0) {
             String summary = issued + (issued == 1 ? " invoice" : " invoices") + " for " + term.name() + ", "
-                    + AuditTrail.kes(totalMinor) + " in total"
+                    + AuditTrail.kes(totalMinor) + " in total, due " + DUE.format(due)
                     + (skipped > 0 ? " (" + skipped + " already invoiced)" : "");
             transactions.executeWithoutResult(status ->
                     audit.record(schoolId, AuditAction.INVOICES_ISSUED, "TERM", termId, summary, null, issuedBy));
@@ -124,6 +141,7 @@ public class Billing {
             FeeStructure structure,
             Map<UUID, FeeItem> items,
             UUID studentId,
+            LocalDate dueOn,
             String issuedBy) {
         Set<UUID> optedIn = Set.copyOf(jdbc.sql("select fee_item_id from student_optional_item where student_id = :id")
                 .param("id", studentId)
@@ -142,12 +160,19 @@ public class Billing {
             return 0;
         }
         Student student = students.findById(schoolId, studentId).orElseThrow(() -> new NotFoundException("Student"));
-        return issue(schoolId, student, term.id(), "TERM", term.name() + " fees", lines, issuedBy);
+        return issue(schoolId, student, term.id(), "TERM", term.name() + " fees", lines, dueOn, issuedBy);
     }
 
-    /** A one-off charge, such as a trip or a replaced textbook. */
+    /** A one-off charge, such as a trip or a replaced textbook, due in {@value #CHARGE_DAYS_TO_PAY} days. */
     @Transactional
     public long charge(UUID schoolId, UUID studentId, String description, long amountMinor, String issuedBy) {
+        return charge(schoolId, studentId, description, amountMinor, null, issuedBy);
+    }
+
+    /** A one-off charge due on the given day, or in {@value #CHARGE_DAYS_TO_PAY} days if none is given. */
+    @Transactional
+    public long charge(
+            UUID schoolId, UUID studentId, String description, long amountMinor, LocalDate dueOn, String issuedBy) {
         if (amountMinor <= 0) {
             throw new SetupRuleException("A charge must be positive");
         }
@@ -159,6 +184,7 @@ public class Billing {
                 "CHARGE",
                 description,
                 List.of(new InvoiceLine(null, description, amountMinor)),
+                dueOn != null ? dueOn : today().plusDays(CHARGE_DAYS_TO_PAY),
                 issuedBy);
         audit.record(
                 schoolId,
@@ -238,6 +264,7 @@ public class Billing {
             String kind,
             String description,
             List<InvoiceLine> lines,
+            LocalDate dueOn,
             String issuedBy) {
         long total = lines.stream().mapToLong(InvoiceLine::amountMinor).sum();
         UUID invoiceId = UUID.randomUUID();
@@ -255,8 +282,9 @@ public class Billing {
                         PostingLine.credit(accounts.idOf(schoolId, ChartOfAccounts.FEE_INCOME), total))));
         jdbc.sql("""
                         insert into invoice (id, school_id, student_id, term_id, kind, number, total_minor, issued_by,
-                                             journal_entry_id, issued_at)
-                        values (:id, :schoolId, :studentId, :termId, :kind, :number, :total, :issuedBy, :entryId, :at)
+                                             journal_entry_id, issued_at, due_on)
+                        values (:id, :schoolId, :studentId, :termId, :kind, :number, :total, :issuedBy, :entryId, :at,
+                                :dueOn)
                         """)
                 .param("id", invoiceId)
                 .param("schoolId", schoolId)
@@ -268,6 +296,7 @@ public class Billing {
                 .param("issuedBy", issuedBy)
                 .param("entryId", entryId)
                 .param("at", java.sql.Timestamp.from(clock.instant()))
+                .param("dueOn", dueOn)
                 .update();
         int lineNumber = 1;
         for (InvoiceLine line : lines) {
@@ -283,6 +312,10 @@ public class Billing {
                     .update();
         }
         return total;
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(java.time.ZoneId.of("Africa/Nairobi")));
     }
 
     private record InvoiceLine(UUID feeItemId, String description, long amountMinor) {}

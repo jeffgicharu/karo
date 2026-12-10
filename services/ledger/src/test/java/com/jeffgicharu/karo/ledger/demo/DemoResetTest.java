@@ -35,6 +35,9 @@ class DemoResetTest {
     DemoSchoolSeeder seeder;
 
     @Autowired
+    org.springframework.web.context.WebApplicationContext context;
+
+    @Autowired
     DemoReset reset;
 
     @Autowired
@@ -89,16 +92,23 @@ class DemoResetTest {
                         school))
                 .as("history is dated when it happened")
                 .isPositive();
-        assertThat(count(
-                        "select count(*) from payment where school_id = :school and status = 'REFUND_REQUESTED'",
-                        school))
-                .as("the duplicate and the stranger's payment")
+        assertThat(count("select count(*) from payment where school_id = :school and status = 'REFUNDED'", school))
+                .as("the duplicate and the stranger's payment, refunded and recorded")
                 .isEqualTo(2);
         assertThat(count(
                         "select count(*) from payment_allocation where school_id = :school and reversed_at is not null",
                         school))
                 .as("the payment put on the wrong child and corrected")
                 .isEqualTo(1);
+    }
+
+    @Test
+    void hasNoSimulatorFeedUnlessTheDeploymentSwitchesItOn() throws Exception {
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
+                .build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/internal/demo/balances"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status()
+                        .isNotFound());
     }
 
     @Test

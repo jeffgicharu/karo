@@ -74,9 +74,10 @@ public class Exports {
                     row.admissionNumber(),
                     row.fullName(),
                     row.className(),
-                    row.balanceMinor(),
+                    row.overdueMinor(),
                     row.oldestUnpaidOn(),
                     row.daysOwing(),
+                    row.balanceMinor(),
                     row.guardianName(),
                     row.guardianPhone()));
         }
@@ -86,9 +87,10 @@ public class Exports {
                         Table.Column.text("Admission number", 16),
                         Table.Column.text("Student", 28),
                         Table.Column.text("Class", 14),
-                        Table.Column.money("Owed (KES)"),
-                        Table.Column.date("Oldest unpaid fee"),
-                        Table.Column.number("Days owed"),
+                        Table.Column.money("Overdue (KES)"),
+                        Table.Column.date("Overdue since"),
+                        Table.Column.number("Days overdue"),
+                        Table.Column.money("Total owed (KES)"),
                         Table.Column.text("Guardian", 24),
                         Table.Column.text("Guardian phone", 16)),
                 rows);
@@ -250,6 +252,7 @@ public class Exports {
             case "PARTIALLY_ALLOCATED" -> "Partly applied";
             case "UNMATCHED" -> "Waiting for review";
             case "REFUND_REQUESTED" -> "Refund requested";
+            case "REFUNDED" -> "Refunded";
             default -> status;
         };
     }

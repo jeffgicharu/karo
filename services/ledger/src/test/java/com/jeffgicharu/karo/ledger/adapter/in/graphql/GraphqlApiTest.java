@@ -208,7 +208,11 @@ class GraphqlApiTest {
                         .map(line -> line.get("type").asString()))
                 .contains("INVOICE", "ALLOCATION");
         assertThat(data.get("halima").isNull()).as("another family's child").isTrue();
-        assertThat(data.at("/faith/statement/0/details").asString()).isEqualTo("Term 1 fees · INV-000001");
+        assertThat(data.at("/faith/statement/0/details").asString())
+                .as("a term that has started is due the day it is invoiced")
+                .isEqualTo("Term 1 fees · INV-000001 · due "
+                        + TODAY.format(
+                                java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK)));
         assertThat(data.at("/faith/statement/0/items/0/description").asString()).isEqualTo("Tuition");
         assertThat(data.at("/faith/statement/0/items/0/amountMinor").asLong()).isEqualTo(2_000_000);
     }

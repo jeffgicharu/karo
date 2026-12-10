@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { channelLabel, dateTime, kes, longDate, percent, plural, today } from "../api/format";
+import { channelPhrase, date, dateTime, kes, longDate, percent, plural, today } from "../api/format";
 import { graphql } from "../api/graphql";
 import type { DayCollection, Payment, TermSummary } from "../api/types";
 import { Bars } from "../components/Charts";
+import { Words } from "../components/Words";
 import { LedgerTable } from "../components/LedgerTable";
 import { Money } from "../components/Money";
 import { PageHeader } from "../components/PageHeader";
@@ -16,7 +17,7 @@ const OVERVIEW = `{
     term { term { name startsOn endsOn current } students billedMinor creditedMinor collectedMinor outstandingMinor rate
            classes { classId className students billedMinor collectedMinor outstandingMinor rate } }
     queue { payments waitingMinor }
-    arrears { students owedMinor }
+    arrears { students owedMinor upcomingMinor upcomingDueOn }
     recentPayments { id channel externalReference accountReference amountMinor paidAt payerName status }
   }
 }`;
@@ -26,7 +27,7 @@ interface OverviewData {
     today: DayCollection;
     term: TermSummary | null;
     queue: { payments: number; waitingMinor: number };
-    arrears: { students: number; owedMinor: number };
+    arrears: { students: number; owedMinor: number; upcomingMinor: number; upcomingDueOn: string | null };
     recentPayments: Payment[];
   };
 }
@@ -47,6 +48,14 @@ export function Overview() {
   );
 }
 
+/** "No payments yet", "1 payment, by M-Pesa", or "5 payments: 4 by M-Pesa, 1 at the bank". */
+function paymentsToday(day: DayCollection): string {
+  if (day.payments === 0) return "No payments yet today";
+  const phrase = (channel: string) => channelPhrase[channel] ?? "by " + channel.toLowerCase();
+  if (day.byChannel.length === 1) return plural(day.payments, "payment") + ", " + phrase(day.byChannel[0]!.channel);
+  return plural(day.payments, "payment") + ": " + day.byChannel.map((c) => c.payments + " " + phrase(c.channel)).join(", ");
+}
+
 function OverviewBody({ data }: { data: OverviewData["overview"] }) {
   const { today: day, term, queue, arrears } = data;
   return (
@@ -59,11 +68,7 @@ function OverviewBody({ data }: { data: OverviewData["overview"] }) {
           <div className="total">
             <span className="total__label">Received today</span>
             <span className="total__figure">{kes(day.receivedMinor)}</span>
-            <span className="total__note">
-              {plural(day.payments, "payment")}
-              {day.byChannel.length > 0 &&
-                ": " + day.byChannel.map((c) => (channelLabel[c.channel] ?? c.channel) + " " + c.payments).join(", ")}
-            </span>
+            <span className="total__note">{paymentsToday(day)}</span>
           </div>
           <div className="total">
             <span className="total__label">{term ? "Collected for " + term.term.name : "Collected this term"}</span>
@@ -78,9 +83,16 @@ function OverviewBody({ data }: { data: OverviewData["overview"] }) {
             <span className="total__note">{kes(queue.waitingMinor)} not yet applied to a student</span>
           </Link>
           <Link to="/arrears" className="total total--link">
-            <span className="total__label">Owed by families</span>
+            <span className="total__label">Overdue</span>
             <span className="total__figure">{kes(arrears.owedMinor)}</span>
-            <span className="total__note">{plural(arrears.students, "student")} with a balance</span>
+            <span className="total__note">
+              {arrears.students === 0 ? "Nobody is past a due date" : plural(arrears.students, "student") + " past the due date"}
+            </span>
+            {arrears.upcomingMinor > 0 && arrears.upcomingDueOn && (
+              <span className="total__note total__note--split">
+                Due {date(arrears.upcomingDueOn)}: <span className="money">{kes(arrears.upcomingMinor)}</span>
+              </span>
+            )}
           </Link>
         </div>
       </section>
@@ -146,7 +158,7 @@ function OverviewBody({ data }: { data: OverviewData["overview"] }) {
                   </Link>
                 ),
               },
-              { key: "typed", header: "Account typed", cell: (p) => p.accountReference || <span className="muted">None</span> },
+              { key: "typed", header: "Account typed", cell: (p) => (p.accountReference ? <Words text={p.accountReference} /> : <span className="muted">None</span>) },
               { key: "payer", header: "Payer", cell: (p) => p.payerName || <span className="muted">Not given</span> },
               { key: "amount", header: "Amount", numeric: true, cell: (p) => <Money minor={p.amountMinor} /> },
               { key: "status", header: "Status", cell: (p) => <PaymentStatus status={p.status} /> },

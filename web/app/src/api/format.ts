@@ -16,8 +16,23 @@ export function balanceWords(minor: number): string {
   return "Fully paid";
 }
 
+/**
+ * A balance with the part that is overdue: "KES 29,000 owed, of which KES 13,200 is overdue", or "KES 29,000
+ * owed, due 5 Jan 2027. Nothing is overdue." when next term's fees were invoiced ahead.
+ */
+export function overdueWords(balance: number, overdue: number, nextDueOn?: string | null): string {
+  if (balance <= 0) return balanceWords(balance);
+  if (overdue <= 0) return kes(balance) + " owed" + (nextDueOn ? ", due " + date(nextDueOn) : "") + ". Nothing is overdue.";
+  if (overdue >= balance) return kes(balance) + " owed, all of it overdue";
+  return kes(balance) + " owed, of which " + kes(overdue) + " is overdue";
+}
+
+/** Whole percentages, without rounding a nearly finished job up to 100% or a small start down to 0%. */
 export function percent(rate: number): string {
-  return Math.round(rate * 1000) / 10 + "%";
+  const whole = Math.round(rate * 100);
+  if (whole >= 100 && rate < 1) return "99%";
+  if (whole === 0 && rate > 0) return "under 1%";
+  return whole + "%";
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "short", year: "numeric", timeZone: NAIROBI });
@@ -69,12 +84,27 @@ export const channelLabel: Record<string, string> = {
   BANK_FEED: "Bank feed",
 };
 
+/** How a payment arrived, as part of a sentence: "1 payment, by M-Pesa". */
+export const channelPhrase: Record<string, string> = {
+  MPESA_C2B: "by M-Pesa",
+  BANK_FILE: "from a bank statement",
+  BANK_FEED: "at the bank",
+};
+
 export const methodLabel: Record<string, string> = {
   EXACT_REFERENCE: "Automatic, exact admission number",
   RULE: "Automatic, matching rules",
   MANUAL: "By a bursar",
   AI_ASSISTED: "By a bursar, with the AI suggestion",
 };
+
+/** Who applied money and how: "By Peter Otieno", "By Peter Otieno, with the AI suggestion", "Automatic matching, exact admission number". */
+export function decidedWords(method: string, name: string): string {
+  if (method === "MANUAL") return "By " + name;
+  if (method === "AI_ASSISTED") return "By " + name + ", with the AI suggestion";
+  const how = method === "EXACT_REFERENCE" ? "exact admission number" : "matching rules";
+  return name === "Automatic matching" ? "Automatic matching, " + how : (methodLabel[method] ?? method) + ", by " + name;
+}
 
 /** 254700000105 as "+254 700 000 105", which screen readers read in groups. Masked numbers stay as given. */
 export function phone(value: string): string {

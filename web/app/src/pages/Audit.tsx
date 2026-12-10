@@ -15,7 +15,7 @@ import { Empty, ErrorState, Loading } from "../components/States";
 const AUDIT = `query($filter: AuditFilter, $page: Int!) {
   auditLog(filter: $filter, page: $page, size: 30) {
     page size total
-    items { id occurredAt actorName action actionLabel subjectType summary }
+    items { id occurredAt actorName action actionLabel subjectType subjectId summary }
   }
 }`;
 
@@ -23,6 +23,7 @@ const ACTIONS: [string, string][] = [
   ["PAYMENT_ALLOCATED", "Payment applied"],
   ["ALLOCATION_REVERSED", "Payment taken back"],
   ["REFUND_REQUESTED", "Refund requested"],
+  ["REFUND_PAID", "Refund paid"],
   ["SUGGESTION_DISMISSED", "Suggestion dismissed"],
   ["REMINDERS_REQUESTED", "Reminders sent"],
   ["INVOICES_ISSUED", "Term invoices issued"],
@@ -35,6 +36,14 @@ const ACTIONS: [string, string][] = [
   ["FEE_STRUCTURE_SET", "Fees set"],
   ["DATA_EXPORTED", "Data exported"],
 ];
+
+/** The page an entry is about, when it has one. */
+function subjectPage(type: string, id: string | null): string | undefined {
+  if (!id) return undefined;
+  if (type === "PAYMENT") return "/payments/" + id;
+  if (type === "STUDENT") return "/students/" + id;
+  return undefined;
+}
 
 /** A Nairobi calendar day as the moment it starts, for filtering. */
 function startOfDay(day: string): string {
@@ -126,6 +135,13 @@ export function Audit() {
             captionHidden
             rowKey={(e) => e.id}
             rows={data.items}
+            compact={(e) => ({
+              to: subjectPage(e.subjectType, e.subjectId),
+              title: e.actionLabel,
+              figure: <span className="muted">{dateTime(e.occurredAt)}</span>,
+              detail: e.summary,
+              meta: "By " + e.actorName,
+            })}
             columns={[
               { key: "when", header: "When", cell: (e) => dateTime(e.occurredAt) },
               { key: "who", header: "Who", cell: (e) => e.actorName },

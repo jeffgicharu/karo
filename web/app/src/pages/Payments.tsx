@@ -6,6 +6,7 @@ import { graphql } from "../api/graphql";
 import type { Page, Payment } from "../api/types";
 import { ExportLinks } from "../components/Exports";
 import { SelectField, TextField } from "../components/Field";
+import { Words } from "../components/Words";
 import { LedgerTable } from "../components/LedgerTable";
 import { Money } from "../components/Money";
 import { PageHeader } from "../components/PageHeader";
@@ -64,6 +65,7 @@ export function Payments() {
           <option value="PARTIALLY_ALLOCATED">Partly applied</option>
           <option value="UNMATCHED">Needs review</option>
           <option value="REFUND_REQUESTED">Refund requested</option>
+          <option value="REFUNDED">Refunded</option>
         </SelectField>
         <SelectField label="Channel" value={draft.channel ?? ""} onChange={(e) => setDraft({ ...draft, channel: e.target.value })}>
           <option value="">Any</option>
@@ -101,6 +103,17 @@ export function Payments() {
             captionHidden
             rowKey={(p) => p.id}
             rows={data.items}
+            compact={(p) => ({
+              to: "/payments/" + p.id,
+              title: p.payerName || "Payer not given",
+              figure: (
+                <>
+                  <Money minor={p.amountMinor} />
+                  <PaymentStatus status={p.status} />
+                </>
+              ),
+              detail: [p.externalReference, dateTime(p.paidAt), p.accountReference ? "typed “" + p.accountReference + "”" : "nothing typed"].join(" · "),
+            })}
             columns={[
               { key: "when", header: "Paid", cell: (p) => dateTime(p.paidAt) },
               {
@@ -114,7 +127,7 @@ export function Payments() {
                 ),
               },
               { key: "channel", header: "Channel", cell: (p) => channelLabel[p.channel] ?? p.channel },
-              { key: "typed", header: "Account typed", cell: (p) => p.accountReference || <span className="muted">None</span> },
+              { key: "typed", header: "Account typed", cell: (p) => (p.accountReference ? <Words text={p.accountReference} /> : <span className="muted">None</span>) },
               { key: "payer", header: "Payer", cell: (p) => p.payerName || <span className="muted">Not given</span> },
               { key: "amount", header: "Amount", numeric: true, cell: (p) => <Money minor={p.amountMinor} /> },
               { key: "status", header: "Status", cell: (p) => <PaymentStatus status={p.status} /> },

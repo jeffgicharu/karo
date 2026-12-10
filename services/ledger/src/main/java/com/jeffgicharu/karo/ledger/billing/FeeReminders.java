@@ -3,10 +3,12 @@ package com.jeffgicharu.karo.ledger.billing;
 import com.jeffgicharu.karo.ledger.application.AccountEvents;
 import com.jeffgicharu.karo.ledger.audit.AuditAction;
 import com.jeffgicharu.karo.ledger.audit.AuditTrail;
+import com.jeffgicharu.karo.ledger.reports.Reports;
 import com.jeffgicharu.karo.ledger.setup.SetupRuleException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,15 +60,20 @@ public class FeeReminders {
             throw new SetupRuleException("Reminders were already sent in the last 24 hours. Next possible: "
                     + last.get().plus(MINIMUM_GAP));
         }
+        // Only fees past their due date: next term's fees invoiced ahead are not something to chase yet.
         List<UUID> students = jdbc.sql("""
-                        select s.id from student s
-                        join ledger_account a on a.student_id = s.id
-                        where s.school_id = :school and s.status = 'ACTIVE' and a.balance_minor >= :minimum
-                          and exists (select 1 from student_guardian sg where sg.student_id = s.id)
-                        order by s.admission_number
+                        select id from (
+                            select s.id, s.admission_number, """ + Reports.OVERDUE + """
+                            from student s
+                            join ledger_account a on a.student_id = s.id
+                            where s.school_id = :school and s.status = 'ACTIVE'
+                              and exists (select 1 from student_guardian sg where sg.student_id = s.id)) x
+                        where overdue_minor >= :minimum
+                        order by admission_number
                         """)
                 .param("school", schoolId)
                 .param("minimum", minimumBalanceMinor)
+                .param("today", LocalDate.now(clock.withZone(Reports.NAIROBI)))
                 .query(UUID.class)
                 .list();
         UUID runId = UUID.randomUUID();
@@ -89,7 +96,7 @@ public class FeeReminders {
                 "REMINDER_RUN",
                 runId,
                 "Reminders to the families of " + students.size() + (students.size() == 1 ? " student" : " students")
-                        + " owing at least " + AuditTrail.kes(minimumBalanceMinor),
+                        + " with at least " + AuditTrail.kes(minimumBalanceMinor) + " overdue",
                 null,
                 requestedBy);
         return new ReminderRun(runId, students.size(), now);

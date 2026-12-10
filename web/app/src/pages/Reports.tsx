@@ -152,9 +152,9 @@ function ReportBody({
           <h2 id="ageing-heading">Arrears by age</h2>
           <ExportLinks report="arrears" what="the arrears list" />
         </div>
-        <p>How long the oldest unpaid fee of each family in arrears has been owed. {kes(owed)} is owed in all.</p>
+        <p>How long each family's oldest overdue fee has been past its due date. {kes(owed)} is overdue in all.</p>
         <Bars
-          label="Money owed by how long it has been owed"
+          label="Overdue fees by how long they have been overdue"
           data={data.arrearsAgeing.map((b) => ({
             key: b.label,
             label: b.label,
@@ -220,7 +220,7 @@ function ReportBody({
               <dd>{plural(m.aiSuggested, "payment")}</dd>
               <dt>Still waiting</dt>
               <dd>{plural(m.waiting, "payment")}</dd>
-              <dt>Refund requested</dt>
+              <dt>For refund, or refunded</dt>
               <dd>{plural(m.refundRequested, "payment")}</dd>
             </dl>
           </>

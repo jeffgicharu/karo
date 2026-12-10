@@ -5,10 +5,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A school asked for its families to be reminded of an outstanding fee balance. One event per student.
+ * A school asked for its families to be reminded of overdue fees. One event per student.
  *
  * @param reminderRunId the bursar's request this reminder belongs to
- * @param balanceMinor what the student owes when the reminder was requested
+ * @param balanceMinor what the student had overdue when the reminder was requested: fees past their due date,
+ *     not fees invoiced ahead
  * @param paybill the M-Pesa paybill parents should pay into; may be null if the school has none
  * @param accountReference what parents should type as the account: the student's admission number
  */

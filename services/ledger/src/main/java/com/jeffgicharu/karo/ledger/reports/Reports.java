@@ -34,6 +34,16 @@ public class Reports {
     public static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
     static final int MAX_DAYS = 366;
 
+    /**
+     * A student's overdue amount, for a query that joins student {@code s} to ledger_account {@code a} and binds
+     * {@code :today}: the balance less what was invoiced for later dates, never below nothing.
+     */
+    public static final String OVERDUE = """
+            greatest(a.balance_minor - coalesce((select sum(i.total_minor) from invoice i
+                                                 where i.student_id = s.id and i.due_on > :today), 0), 0)
+                as overdue_minor
+            """;
+
     private final JdbcClient jdbc;
     private final Clock clock;
 
@@ -60,7 +70,9 @@ public class Reports {
         }
         jdbc.sql("""
                         select (paid_at at time zone 'Africa/Nairobi')::date as day, channel, count(*) as payments,
-                               sum(amount_minor) as received, sum(amount_minor - unallocated_minor) as applied
+                               sum(amount_minor) as received,
+                               sum(amount_minor - unallocated_minor - refunded_minor) as applied,
+                               sum(unallocated_minor) as waiting
                         from payment
                         where school_id = :school and paid_at >= :from and paid_at < :until
                         group by 1, 2
@@ -75,7 +87,8 @@ public class Reports {
                                 rs.getString("channel"),
                                 rs.getInt("payments"),
                                 rs.getLong("received"),
-                                rs.getLong("applied"));
+                                rs.getLong("applied"),
+                                rs.getLong("waiting"));
                     }
                 });
         return days.values().stream().map(DayBuilder::build).toList();
@@ -96,16 +109,31 @@ public class Reports {
                 .list();
     }
 
-    /** The term running today; failing that, the most recent one; failing that, the next. */
+    /**
+     * The term families are paying for now: the one running today; between terms, the next one once its invoices
+     * are out; failing that, the most recent one; failing that, the next.
+     */
     public Optional<Term> currentTerm(UUID schoolId) {
         List<Term> terms = terms(schoolId);
         LocalDate today = today();
         return terms.stream()
                 .filter(Term::current)
                 .findFirst()
+                .or(() -> terms.stream()
+                        .filter(t -> t.startsOn().isAfter(today))
+                        .reduce((later, sooner) -> sooner)
+                        .filter(next -> invoiced(schoolId, next.id())))
                 .or(() ->
                         terms.stream().filter(t -> !t.startsOn().isAfter(today)).findFirst())
                 .or(() -> terms.stream().reduce((newer, older) -> older));
+    }
+
+    private boolean invoiced(UUID schoolId, UUID termId) {
+        return jdbc.sql("select exists (select 1 from invoice where school_id = :school and term_id = :term)")
+                .param("school", schoolId)
+                .param("term", termId)
+                .query(Boolean.class)
+                .single();
     }
 
     /** What was billed for a term, what is still owed for it, and so what has been collected, by class. */
@@ -174,16 +202,19 @@ public class Reports {
                 .single();
     }
 
-    /** Every student who owes money, most owed first, with how long the oldest unpaid fee has been due. */
+    /**
+     * Every student with fees past their due date, most overdue first, with how long the oldest of them has been
+     * overdue. Fees invoiced ahead of their due date are owed but not arrears.
+     */
     public ArrearsPage arrears(UUID schoolId, UUID classId, Long minimumBalanceMinor, int page, int size) {
         List<ArrearsRow> all = owing(schoolId, classId, minimumBalanceMinor);
-        long owed = all.stream().mapToLong(ArrearsRow::balanceMinor).sum();
+        long owed = all.stream().mapToLong(ArrearsRow::overdueMinor).sum();
         int from = Math.min(page * size, all.size());
         int to = Math.min(from + size, all.size());
         return new ArrearsPage(List.copyOf(all.subList(from, to)), page, size, all.size(), owed);
     }
 
-    /** Arrears grouped by how long the oldest unpaid fee has been owed. */
+    /** Arrears grouped by how long the oldest overdue fee has been overdue. */
     public List<AgeingBucket> arrearsAgeing(UUID schoolId) {
         int[][] ranges = {{0, 30}, {31, 60}, {61, 90}, {91, Integer.MAX_VALUE}};
         var students = new int[ranges.length];
@@ -192,7 +223,7 @@ public class Reports {
             for (int i = 0; i < ranges.length; i++) {
                 if (row.daysOwing() >= ranges[i][0] && row.daysOwing() <= ranges[i][1]) {
                     students[i]++;
-                    owed[i] += row.balanceMinor();
+                    owed[i] += row.overdueMinor();
                 }
             }
         }
@@ -206,25 +237,61 @@ public class Reports {
         return buckets;
     }
 
+    /**
+     * What families owe, split into what is overdue and what falls due later. Payments clear the oldest fees
+     * first, so whatever a student still owes belongs to their newest invoices: the part not due yet is what was
+     * invoiced for later dates, up to the balance, and the rest is overdue.
+     */
+    public OwedSummary owedSummary(UUID schoolId) {
+        return jdbc.sql("""
+                        with accounts as (
+                            select s.id, greatest(a.balance_minor, 0) as owed,
+                                   coalesce((select sum(i.total_minor) from invoice i
+                                             where i.student_id = s.id and i.due_on > :today), 0) as later
+                            from student s join ledger_account a on a.student_id = s.id
+                            where s.school_id = :school and s.status = 'ACTIVE' and a.balance_minor > 0)
+                        select count(*) filter (where owed > later) as students_overdue,
+                               coalesce(sum(greatest(owed - later, 0)), 0) as overdue,
+                               coalesce(sum(least(owed, later)), 0) as upcoming,
+                               (select min(i.due_on) from invoice i join accounts a on a.id = i.student_id
+                                where i.due_on > :today and a.later > 0) as next_due
+                        from accounts
+                        """)
+                .param("school", schoolId)
+                .param("today", today())
+                .query((rs, n) -> new OwedSummary(
+                        rs.getInt("students_overdue"),
+                        rs.getLong("overdue"),
+                        rs.getLong("upcoming"),
+                        rs.getObject("next_due", LocalDate.class)))
+                .single();
+    }
+
     private List<ArrearsRow> owing(UUID schoolId, UUID classId, Long minimumBalanceMinor) {
         LocalDate today = today();
         return jdbc.sql("""
-                        with owing as (
+                        with accounts as (
                             select s.id, s.admission_number, s.full_name, s.class_id, a.balance_minor,
-                                   (select coalesce(sum(i.total_minor), 0) from invoice i where i.student_id = s.id)
-                                       as invoiced
+                                   coalesce((select sum(i.total_minor) from invoice i
+                                             where i.student_id = s.id and i.due_on > :today), 0) as later,
+                                   coalesce((select sum(i.total_minor) from invoice i
+                                             where i.student_id = s.id and i.due_on <= :today), 0) as due
                             from student s
                             join ledger_account a on a.student_id = s.id
                             where s.school_id = :school and s.status = 'ACTIVE' and a.balance_minor > 0
-                              and a.balance_minor >= :minimum
-                              and (cast(:classId as uuid) is null or s.class_id = cast(:classId as uuid)))
-                        select o.id, o.admission_number, o.full_name, o.balance_minor,
+                              and (cast(:classId as uuid) is null or s.class_id = cast(:classId as uuid))),
+                        owing as (
+                            select *, balance_minor - later as overdue from accounts
+                            where balance_minor - later > 0 and balance_minor - later >= :minimum)
+                        select o.id, o.admission_number, o.full_name, o.balance_minor, o.overdue,
                                c.name || coalesce(' ' || c.stream, '') as class_name,
-                               (select min(x.issued_at) from (
-                                    select i.issued_at,
-                                           sum(i.total_minor) over (order by i.issued_at, i.id) as cumulative
-                                    from invoice i where i.student_id = o.id) x
-                                where x.cumulative > o.invoiced - o.balance_minor) as oldest_unpaid,
+                               -- The oldest fee still unpaid among those already due: the one that takes the
+                               -- running total of due fees past what has been paid of them.
+                               (select min(x.due_on) from (
+                                    select i.due_on,
+                                           sum(i.total_minor) over (order by i.due_on, i.issued_at, i.id) as cumulative
+                                    from invoice i where i.student_id = o.id and i.due_on <= :today) x
+                                where x.cumulative > o.due - o.overdue) as overdue_since,
                                g.full_name as guardian_name, g.phone as guardian_phone
                         from owing o
                         left join school_class c on c.id = o.class_id
@@ -232,24 +299,23 @@ public class Reports {
                             select g.full_name, g.phone from student_guardian sg
                             join guardian g on g.id = sg.guardian_id
                             where sg.student_id = o.id order by sg.is_primary desc, g.full_name limit 1) g on true
-                        order by o.balance_minor desc, o.admission_number
+                        order by o.overdue desc, o.admission_number
                         """)
                 .param("school", schoolId)
+                .param("today", today)
                 .param("minimum", minimumBalanceMinor == null ? 1 : minimumBalanceMinor)
                 .param("classId", classId)
                 .query((rs, n) -> {
-                    Timestamp oldest = rs.getTimestamp("oldest_unpaid");
-                    LocalDate since = oldest == null
-                            ? today
-                            : oldest.toInstant().atZone(NAIROBI).toLocalDate();
+                    LocalDate since = rs.getObject("overdue_since", LocalDate.class);
                     return new ArrearsRow(
                             rs.getObject("id", UUID.class),
                             rs.getString("admission_number"),
                             rs.getString("full_name"),
                             rs.getString("class_name"),
                             rs.getLong("balance_minor"),
-                            oldest == null ? null : since,
-                            (int) Math.max(ChronoUnit.DAYS.between(since, today), 0),
+                            rs.getLong("overdue"),
+                            since,
+                            since == null ? 0 : (int) Math.max(ChronoUnit.DAYS.between(since, today), 0),
                             rs.getString("guardian_name"),
                             rs.getString("guardian_phone"));
                 })
@@ -276,8 +342,10 @@ public class Reports {
                                count(*) filter (where first_method in ('EXACT_REFERENCE', 'RULE')) as automatic,
                                count(*) filter (where first_method = 'MANUAL') as by_bursar,
                                count(*) filter (where first_method = 'AI_ASSISTED') as ai_assisted,
-                               count(*) filter (where first_method is null and status = 'REFUND_REQUESTED') as refunds,
-                               count(*) filter (where first_method is null and status <> 'REFUND_REQUESTED') as waiting,
+                               count(*) filter (where first_method is null
+                                                and status in ('REFUND_REQUESTED', 'REFUNDED')) as refunds,
+                               count(*) filter (where first_method is null
+                                                and status not in ('REFUND_REQUESTED', 'REFUNDED')) as waiting,
                                count(*) filter (where ai_suggested) as ai_suggested,
                                percentile_cont(0.5) within group (
                                    order by extract(epoch from person_decided_at - received_at) / 60)
@@ -327,9 +395,11 @@ public class Reports {
                 .single();
         params.put("limit", size);
         params.put("offset", (long) page * size);
+        params.put("today", today());
         var items = jdbc.sql("""
                         select s.id, s.admission_number, s.full_name, s.status, a.balance_minor,
-                               c.name || coalesce(' ' || c.stream, '') as class_name
+                               """ + OVERDUE + """
+                               , c.name || coalesce(' ' || c.stream, '') as class_name
                         from student s
                         join ledger_account a on a.student_id = s.id
                         left join school_class c on c.id = s.class_id
@@ -343,7 +413,8 @@ public class Reports {
     public Optional<StudentRow> student(UUID schoolId, UUID studentId) {
         return jdbc.sql("""
                         select s.id, s.admission_number, s.full_name, s.status, a.balance_minor,
-                               c.name || coalesce(' ' || c.stream, '') as class_name
+                               """ + OVERDUE + """
+                               , c.name || coalesce(' ' || c.stream, '') as class_name
                         from student s
                         join ledger_account a on a.student_id = s.id
                         left join school_class c on c.id = s.class_id
@@ -351,6 +422,7 @@ public class Reports {
                         """)
                 .param("school", schoolId)
                 .param("student", studentId)
+                .param("today", today())
                 .query((rs, n) -> studentRow(rs))
                 .optional();
     }
@@ -403,7 +475,8 @@ public class Reports {
                 rs.getString("full_name"),
                 rs.getString("class_name"),
                 "ACTIVE".equals(rs.getString("status")),
-                rs.getLong("balance_minor"));
+                rs.getLong("balance_minor"),
+                rs.getLong("overdue_minor"));
     }
 
     private static Term term(ResultSet rs, LocalDate today) throws SQLException {
@@ -435,20 +508,23 @@ public class Reports {
         private int payments;
         private long received;
         private long applied;
+        private long waiting;
 
         DayBuilder(LocalDate day) {
             this.day = day;
         }
 
-        void add(String channel, int count, long amount, long appliedAmount) {
+        void add(String channel, int count, long amount, long appliedAmount, long waitingAmount) {
             channels.add(new ChannelTotal(channel, count, amount));
             payments += count;
             received += amount;
             applied += appliedAmount;
+            waiting += waitingAmount;
         }
 
+        /** Received money is applied, waiting, or (the rest) refunded. */
         DayCollection build() {
-            return new DayCollection(day, payments, received, applied, received - applied, List.copyOf(channels));
+            return new DayCollection(day, payments, received, applied, waiting, List.copyOf(channels));
         }
     }
 
@@ -522,7 +598,9 @@ public class Reports {
     public record QueueSummary(int payments, long waitingMinor) {}
 
     /**
-     * @param oldestUnpaidOn when the oldest fee still unpaid was issued; null if no invoice explains the balance
+     * @param balanceMinor everything the student owes, including fees not due yet
+     * @param overdueMinor the part past its due date
+     * @param oldestUnpaidOn when the oldest overdue fee fell due; null if no invoice explains the balance
      * @param daysOwing days since then
      */
     public record ArrearsRow(
@@ -531,12 +609,21 @@ public class Reports {
             String fullName,
             String className,
             long balanceMinor,
+            long overdueMinor,
             LocalDate oldestUnpaidOn,
             int daysOwing,
             String guardianName,
             String guardianPhone) {}
 
+    /** @param owedMinor the overdue total of every student in the list, not just this page */
     public record ArrearsPage(List<ArrearsRow> items, int page, int size, long total, long owedMinor) {}
+
+    /**
+     * @param studentsOverdue students with fees past their due date
+     * @param upcomingMinor owed but not due yet
+     * @param upcomingDueOn the next day fees fall due; null when nothing is owed ahead
+     */
+    public record OwedSummary(int studentsOverdue, long overdueMinor, long upcomingMinor, LocalDate upcomingDueOn) {}
 
     /** @param toDays inclusive; null for the open-ended last bucket */
     public record AgeingBucket(String label, int fromDays, Integer toDays, int students, long owedMinor) {}
@@ -558,8 +645,18 @@ public class Reports {
             double automaticRate,
             Double medianMinutesToDecision) {}
 
+    /**
+     * @param balanceMinor everything owed, including fees not due yet; negative when paid ahead
+     * @param overdueMinor the part past its due date
+     */
     public record StudentRow(
-            UUID id, String admissionNumber, String fullName, String className, boolean active, long balanceMinor) {}
+            UUID id,
+            String admissionNumber,
+            String fullName,
+            String className,
+            boolean active,
+            long balanceMinor,
+            long overdueMinor) {}
 
     public record StudentPage(List<StudentRow> items, int page, int size, long total) {}
 

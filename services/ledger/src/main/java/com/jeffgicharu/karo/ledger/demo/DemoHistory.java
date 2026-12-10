@@ -1,5 +1,7 @@
 package com.jeffgicharu.karo.ledger.demo;
 
+import com.jeffgicharu.karo.demo.DemoCalendar.TermDates;
+import com.jeffgicharu.karo.demo.DemoCalendar.Terms;
 import com.jeffgicharu.karo.demo.DemoFamilies;
 import com.jeffgicharu.karo.demo.DemoPupil;
 import com.jeffgicharu.karo.events.PaymentChannel;
@@ -106,31 +108,6 @@ public class DemoHistory {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.properties = properties;
-    }
-
-    /** The term a school is in or about to start, and the one before it, on a Kenyan school calendar. */
-    record Terms(TermDates previous, TermDates next) {
-        static Terms around(LocalDate today) {
-            List<TermDates> all = new ArrayList<>();
-            for (int year = today.getYear() - 1; year <= today.getYear() + 1; year++) {
-                all.add(new TermDates("Term 1 " + year, LocalDate.of(year, 1, 5), LocalDate.of(year, 4, 2)));
-                all.add(new TermDates("Term 2 " + year, LocalDate.of(year, 4, 27), LocalDate.of(year, 7, 31)));
-                all.add(new TermDates("Term 3 " + year, LocalDate.of(year, 8, 31), LocalDate.of(year, 11, 13)));
-            }
-            TermDates next = all.stream()
-                    .filter(t -> !t.endsOn().isBefore(today))
-                    .findFirst()
-                    .orElseThrow();
-            TermDates previous = all.get(all.indexOf(next) - 1);
-            return new Terms(previous, next);
-        }
-    }
-
-    record TermDates(String name, LocalDate startsOn, LocalDate endsOn) {
-        /** Fees are invoiced a week before a term starts, or five weeks before when it follows a long break. */
-        LocalDate invoicedOn() {
-            return startsOn.getMonthValue() == 1 ? startsOn.minusDays(35) : startsOn.minusDays(7);
-        }
     }
 
     /** Whether the demo already holds the history this calendar calls for. */
@@ -462,9 +439,9 @@ public class DemoHistory {
                     due(kevin, 0) - round(due(kevin, 0) / 2),
                     at(term.startsOn().plusDays(40), 7, 55));
 
-            // Rose pays twice by mistake; the duplicate is dismissed and refunded.
+            // Rose pays twice by mistake; the duplicate is dismissed, refunded and the refund recorded.
             LocalDate twice = term.startsOn().plusDays(8);
-            pay(wycliffe, 1_000_000, at(twice, 10, 2));
+            UUID first = payAs(wycliffe, 1_000_000, at(twice, 10, 2), wycliffe.admission(), PaymentChannel.MPESA_C2B);
             UUID duplicate = payAs(wycliffe, 1_000_000, at(twice, 10, 5), "fees", PaymentChannel.MPESA_C2B);
             step(at(nextWorkingDay(twice), 9, 30), PETER, () -> {
                 if (!waiting(duplicate)) {
@@ -476,9 +453,17 @@ public class DemoHistory {
                                 school,
                                 duplicate,
                                 s.id(),
-                                "Duplicate: Rose Ouma paid the same KES 10,000 twice, three minutes apart",
+                                "Duplicate of " + codes.get(first) + ": Rose Ouma paid the same KES 10,000 three"
+                                        + " minutes earlier, and that payment is already on Wycliffe's account",
                                 PETER.subject()));
-                queue.requestRefund(school, duplicate, "Refund Rose Ouma's duplicate payment", PETER.subject());
+                queue.requestRefund(
+                        school, duplicate, "Refund Rose Ouma's duplicate payment by M-Pesa reversal", PETER.subject());
+            });
+            LocalDate roseRefunded = nextWorkingDay(nextWorkingDay(twice));
+            step(at(roseRefunded, 14, 20), PETER, () -> {
+                if (flaggedForRefund(duplicate)) {
+                    queue.recordRefund(school, duplicate, "T" + code(100_001), roseRefunded, null, PETER.subject());
+                }
             });
             pay(wycliffe, due(wycliffe, 0) - 1_000_000, at(term.startsOn().plusDays(44), 12, 30));
 
@@ -499,6 +484,18 @@ public class DemoHistory {
                             school,
                             unknown,
                             "Not a family at the school: Peter Kamau paid our paybill by mistake. Refund agreed by phone",
+                            PETER.subject());
+                }
+            });
+            LocalDate kamauRefunded = nextWorkingDay(stranger.plusDays(2));
+            step(at(kamauRefunded, 10, 15), PETER, () -> {
+                if (flaggedForRefund(unknown)) {
+                    queue.recordRefund(
+                            school,
+                            unknown,
+                            "T" + code(100_002),
+                            kamauRefunded,
+                            "Peter Kamau confirmed by phone that the money arrived",
                             PETER.subject());
                 }
             });
@@ -612,6 +609,7 @@ public class DemoHistory {
             int n = sequence++;
             UUID paymentId = UUID.nameUUIDFromBytes(("demo-payment-" + n).getBytes(StandardCharsets.UTF_8));
             String code = (channel == PaymentChannel.MPESA_C2B ? "T" : "HB") + code(n);
+            codes.put(paymentId, code);
             String hash = phone == null ? null : PhoneNumber.parse(phone).sha256();
             var event = new PaymentReceived(
                     paymentId, channel, account, code, reference, amount, "KES", when, payer, phone, hash, narrative);
@@ -657,6 +655,16 @@ public class DemoHistory {
         }
 
         final Map<UUID, UUID> decisions = new LinkedHashMap<>();
+
+        /** Each replayed payment's provider reference, so a later step can name it. */
+        final Map<UUID, String> codes = new HashMap<>();
+
+        boolean flaggedForRefund(UUID paymentId) {
+            return jdbc.sql("select exists (select 1 from payment where id = :id and status = 'REFUND_REQUESTED')")
+                    .param("id", paymentId)
+                    .query(Boolean.class)
+                    .single();
+        }
 
         boolean waiting(UUID paymentId) {
             return jdbc.sql("select exists (select 1 from payment where id = :id and status = 'UNMATCHED')")

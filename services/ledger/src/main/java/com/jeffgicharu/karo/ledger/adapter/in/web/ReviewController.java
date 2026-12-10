@@ -90,6 +90,26 @@ class ReviewController {
         return queue.payment(caller.requireSchool(), paymentId);
     }
 
+    @PostMapping("/payments/{paymentId}/refund")
+    @PreAuthorize(BURSAR_ONLY)
+    @Operation(
+            summary = "Record that the school has paid back a payment flagged for refund",
+            description = "Karo does not move money: the school reverses the M-Pesa payment or pays it back from"
+                    + " its bank, then records the reference here. This closes the payment.")
+    ReviewQueue.PaymentDetail recordRefund(
+            @AuthenticationPrincipal KaroPrincipal caller,
+            @PathVariable UUID paymentId,
+            @Valid @RequestBody RefundPaid refund) {
+        queue.recordRefund(
+                caller.requireSchool(),
+                paymentId,
+                refund.reference(),
+                refund.paidOn(),
+                refund.note(),
+                caller.subject());
+        return queue.payment(caller.requireSchool(), paymentId);
+    }
+
     @PostMapping("/payments/{paymentId}/suggestions/{suggestionId}/dismissal")
     @Operation(summary = "Dismiss a suggestion that is wrong, with the reason")
     @PreAuthorize(BURSAR_ONLY)
@@ -121,4 +141,13 @@ class ReviewController {
             UUID suggestionId) {}
 
     record Reason(@NotBlank @Size(max = 280) String reason) {}
+
+    /**
+     * @param reference the M-Pesa reversal's transaction code, or the bank's reference for the transfer
+     * @param paidOn the day the money went back
+     */
+    record RefundPaid(
+            @NotBlank @Size(max = 40) String reference,
+            @jakarta.validation.constraints.NotNull java.time.LocalDate paidOn,
+            @Size(max = 280) String note) {}
 }

@@ -16,6 +16,7 @@ const PAYMENT: Record<string, { tone: Tone; icon: typeof CircleCheck; label: str
   PARTIALLY_ALLOCATED: { tone: "attention", icon: CircleDot, label: "Partly applied" },
   UNMATCHED: { tone: "attention", icon: CircleDashed, label: "Needs review" },
   REFUND_REQUESTED: { tone: "info", icon: RotateCcw, label: "Refund requested" },
+  REFUNDED: { tone: "neutral", icon: RotateCcw, label: "Refunded" },
   UNROUTED: { tone: "danger", icon: CircleAlert, label: "Unknown account" },
 };
 

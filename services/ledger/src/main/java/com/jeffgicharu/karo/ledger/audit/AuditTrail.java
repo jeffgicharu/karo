@@ -84,6 +84,14 @@ public class AuditTrail {
     }
 
     /** 1500000 cents as "KES 15,000"; 1500050 as "KES 15,000.50". */
+    /**
+     * The name to show for an actor when nothing better was recorded: the system's own processes by name, and
+     * anyone else as a member of staff.
+     */
+    public static String nameOf(String actor) {
+        return SYSTEM_NAMES.getOrDefault(actor, "A member of staff");
+    }
+
     public static String kes(long minor) {
         var format =
                 new DecimalFormat(minor % 100 == 0 ? "#,##0" : "#,##0.00", DecimalFormatSymbols.getInstance(Locale.UK));

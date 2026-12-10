@@ -79,7 +79,8 @@ class ExportsTest {
                 .param("s", school)
                 .query(UUID.class)
                 .single();
-        billing.charge(school, student, "Term 1 tuition", 2_900_000, "staff:test");
+        billing.charge(
+                school, student, "Term 1 tuition", 2_900_000, LocalDate.now(ZoneId.of("Africa/Nairobi")), "staff:test");
         pay("MA-2024-0031", 1_500_050, "JAMES MWANGI");
         pay("FEES", 300_000, "=HYPERLINK(\"http://example.invalid\")");
     }
@@ -95,7 +96,9 @@ class ExportsTest {
                 .getContentAsByteArray();
 
         String text = new String(file, UTF_8);
-        assertThat(text).startsWith("﻿Admission number,Student,Class,Owed (KES)");
+        assertThat(text)
+                .startsWith(
+                        "﻿Admission number,Student,Class,Overdue (KES),Overdue since,Days overdue,Total owed (KES)");
         assertThat(text.lines().toList().get(1))
                 .startsWith("MA-2024-0031,\"Zoë Wanjiru, Mwangi\",Grade 6,13999.50,")
                 .endsWith(",James Mwangi,254700000103");

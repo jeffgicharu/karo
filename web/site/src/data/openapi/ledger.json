@@ -63,6 +63,9 @@
           "decidedBy" : {
             "type" : "string"
           },
+          "decidedByName" : {
+            "type" : "string"
+          },
           "fullName" : {
             "type" : "string"
           },
@@ -104,6 +107,14 @@
           },
           "fullName" : {
             "type" : "string"
+          },
+          "nextDueOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "overdueMinor" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "paybill" : {
             "type" : "string"
@@ -152,7 +163,30 @@
           "decidedBy" : {
             "type" : "string"
           },
+          "decidedByName" : {
+            "type" : "string"
+          },
           "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DuplicateHint" : {
+        "properties" : {
+          "externalReference" : {
+            "type" : "string"
+          },
+          "minutesEarlier" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "paidAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "paymentId" : {
+            "format" : "uuid",
             "type" : "string"
           }
         },
@@ -266,6 +300,15 @@
         },
         "type" : "object"
       },
+      "InvoiceRequest" : {
+        "properties" : {
+          "dueOn" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "InvoiceRun" : {
         "properties" : {
           "issued" : {
@@ -309,6 +352,10 @@
             "type" : "string"
           },
           "details" : {
+            "type" : "string"
+          },
+          "dueOn" : {
+            "format" : "date",
             "type" : "string"
           },
           "effectiveAt" : {
@@ -369,6 +416,10 @@
           "description" : {
             "maxLength" : 140,
             "minLength" : 0,
+            "type" : "string"
+          },
+          "dueOn" : {
+            "format" : "date",
             "type" : "string"
           }
         },
@@ -537,8 +588,14 @@
             },
             "type" : "array"
           },
+          "payerIsGuardian" : {
+            "type" : "boolean"
+          },
           "payment" : {
             "$ref" : "#/components/schemas/PaymentSummary"
+          },
+          "possibleDuplicateOf" : {
+            "$ref" : "#/components/schemas/DuplicateHint"
           }
         },
         "type" : "object"
@@ -576,6 +633,17 @@
             "type" : "string"
           },
           "payerPhone" : {
+            "type" : "string"
+          },
+          "refundReference" : {
+            "type" : "string"
+          },
+          "refundedMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "refundedOn" : {
+            "format" : "date",
             "type" : "string"
           },
           "status" : {
@@ -630,6 +698,26 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "RefundPaid" : {
+        "properties" : {
+          "note" : {
+            "maxLength" : 280,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "paidOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "reference" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "paidOn", "reference" ],
         "type" : "object"
       },
       "ReminderRequest" : {
@@ -1289,6 +1377,45 @@
         "tags" : [ "Review queue" ]
       }
     },
+    "/payments/{paymentId}/refund" : {
+      "post" : {
+        "description" : "Karo does not move money: the school reverses the M-Pesa payment or pays it back from its bank, then records the reference here. This closes the payment.",
+        "operationId" : "recordRefund",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "paymentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefundPaid"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Record that the school has paid back a payment flagged for refund",
+        "tags" : [ "Review queue" ]
+      }
+    },
     "/payments/{paymentId}/refund-request" : {
       "post" : {
         "operationId" : "requestRefund",
@@ -1904,6 +2031,15 @@
             "type" : "string"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvoiceRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {

@@ -76,7 +76,7 @@ class MessageComposerTest {
                 .allSatisfy(message -> assertThat(message.expiresAt())
                         .isEqualTo(event.requestedAt().plus(MessageComposer.REMINDER_LIFETIME)));
         assertThat(composer.reminder(event).getFirst().body())
-                .isEqualTo("Mwangaza Academy: Brian Kiprotich (MA-2024-0031) has a fee balance of KES 29,000."
+                .isEqualTo("Mwangaza Academy: Brian Kiprotich (MA-2024-0031) has overdue fees of KES 29,000."
                         + " Pay via M-Pesa paybill 600984, account MA-2024-0031. Thank you.");
     }
 

@@ -4,6 +4,7 @@ import com.jeffgicharu.karo.ledger.application.Students;
 import com.jeffgicharu.karo.ledger.domain.student.Student;
 import com.jeffgicharu.karo.ledger.setup.NotFoundException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,9 +31,10 @@ public class Statements {
         Student student = students.findById(schoolId, studentId).orElseThrow(() -> new NotFoundException("Student"));
         List<Line> lines = jdbc.sql("""
                         select e.id as entry_id, e.effective_at, e.recorded_at, e.entry_type, e.description,
-                               l.side, l.amount_minor, l.balance_after_minor
+                               l.side, l.amount_minor, l.balance_after_minor, i.due_on
                         from journal_line l
                         join journal_entry e on e.id = l.entry_id
+                        left join invoice i on i.journal_entry_id = e.id
                         where l.ledger_account_id = :account and e.school_id = :schoolId
                         order by l.id
                         """)
@@ -41,16 +43,19 @@ public class Statements {
                 .query((rs, n) -> {
                     boolean debit = "D".equals(rs.getString("side"));
                     long amount = rs.getLong("amount_minor");
+                    LocalDate dueOn = rs.getObject("due_on", LocalDate.class);
+                    String details = details(rs.getString("entry_type"), rs.getString("description"));
                     return new Line(
                             rs.getObject("entry_id", UUID.class),
                             rs.getTimestamp("effective_at").toInstant(),
                             rs.getTimestamp("recorded_at").toInstant(),
                             rs.getString("entry_type"),
                             rs.getString("description"),
-                            details(rs.getString("entry_type"), rs.getString("description")),
+                            dueOn == null ? details : details + " · due " + DUE.format(dueOn),
                             debit ? amount : 0,
                             debit ? 0 : amount,
                             rs.getLong("balance_after_minor"),
+                            dueOn,
                             List.of());
                 })
                 .list();
@@ -107,7 +112,13 @@ public class Statements {
         return description;
     }
 
-    /** @param details the description written for families; see {@link #details} */
+    private static final java.time.format.DateTimeFormatter DUE =
+            java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.UK);
+
+    /**
+     * @param details the description written for families; see {@link #details}
+     * @param dueOn when an invoice or charge must be paid by; null for other lines
+     */
     public record Line(
             UUID entryId,
             Instant effectiveAt,
@@ -118,6 +129,7 @@ public class Statements {
             long chargedMinor,
             long paidMinor,
             long balanceAfterMinor,
+            LocalDate dueOn,
             List<Item> items) {
 
         Line withItems(List<Item> found) {
@@ -131,6 +143,7 @@ public class Statements {
                     chargedMinor,
                     paidMinor,
                     balanceAfterMinor,
+                    dueOn,
                     found);
         }
     }

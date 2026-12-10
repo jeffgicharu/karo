@@ -22,7 +22,7 @@ const ARREARS = `query($classId: ID, $minimum: Long, $page: Int!) {
   classes { id name }
   arrears(classId: $classId, minimumBalanceMinor: $minimum, page: $page, size: 25) {
     page size total owedMinor
-    items { studentId admissionNumber fullName className balanceMinor oldestUnpaidOn daysOwing guardianName guardianPhone }
+    items { studentId admissionNumber fullName className balanceMinor overdueMinor oldestUnpaidOn daysOwing guardianName guardianPhone }
   }
 }`;
 
@@ -58,7 +58,7 @@ export function Arrears() {
     <>
       <PageHeader
         title="Arrears"
-        description="Families with fees still owed, the most owed first, and how long the oldest unpaid fee has been due."
+        description="Families with fees past their due date, the most overdue first, and for how long. Fees invoiced ahead count only once they fall due."
         actions={
           <>
             {canRemind && (
@@ -86,7 +86,7 @@ export function Arrears() {
           ))}
         </SelectField>
         <TextField
-          label="Owing at least (KES)"
+          label="Overdue at least (KES)"
           inputMode="decimal"
           value={draft.minimum}
           onChange={(e) => setDraft({ ...draft, minimum: e.target.value })}
@@ -98,14 +98,16 @@ export function Arrears() {
       </div>
       {query.isPending && <Loading what="arrears" />}
       {query.isError && <ErrorState error={query.error} onRetry={() => query.refetch()} />}
-      {data && data.total === 0 && <Empty title="No one owes money">Every family matching the filters is paid up.</Empty>}
+      {data && data.total === 0 && (
+        <Empty title="Nothing is overdue">Every family matching the filters has paid what has fallen due.</Empty>
+      )}
       {data && data.total > 0 && (
         <section className="stack" aria-label="Students in arrears">
           <p role="status">
-            {plural(data.total, "student")} owe <strong>{kes(data.owedMinor)}</strong> between them.
+            {plural(data.total, "student")} {data.total === 1 ? "has" : "have"} <strong>{kes(data.owedMinor)}</strong> overdue between them.
           </p>
           <LedgerTable
-            caption="Students in arrears, most owed first"
+            caption="Students with overdue fees, most overdue first"
             captionHidden
             rowKey={(r) => r.studentId}
             rows={data.items}
@@ -114,13 +116,14 @@ export function Arrears() {
               title: r.fullName,
               figure: (
                 <span className="balance owed">
-                  <span className="money">{kes(r.balanceMinor)}</span> <span className="balance__word">owed</span>
+                  <span className="money">{kes(r.overdueMinor)}</span> <span className="balance__word">overdue</span>
                 </span>
               ),
               detail: [
                 r.admissionNumber,
                 r.className,
-                r.daysOwing === 1 ? "1 day" : r.daysOwing + " days",
+                (r.daysOwing === 1 ? "1 day" : r.daysOwing + " days") + (r.oldestUnpaidOn ? " since " + date(r.oldestUnpaidOn) : ""),
+                r.balanceMinor > r.overdueMinor ? kes(r.balanceMinor) + " owed in all" : null,
                 r.guardianName ? r.guardianName + (r.guardianPhone ? ", " + phone(r.guardianPhone) : "") : null,
               ]
                 .filter(Boolean)
@@ -138,16 +141,22 @@ export function Arrears() {
                 ),
               },
               { key: "class", header: "Class", cell: (r) => r.className ?? <span className="muted">None</span> },
-              { key: "owed", header: "Owed", numeric: true, cell: (r) => <Money minor={r.balanceMinor} className="owed" /> },
+              { key: "overdue", header: "Overdue", numeric: true, cell: (r) => <Money minor={r.overdueMinor} className="owed" /> },
               {
                 key: "since",
-                header: "Unpaid since",
+                header: "Overdue since",
                 cell: (r) => (
                   <span className="stack stack--s">
                     <span>{r.oldestUnpaidOn ? date(r.oldestUnpaidOn) : "Not invoiced"}</span>
                     <DaysOwing days={r.daysOwing} />
                   </span>
                 ),
+              },
+              {
+                key: "owed",
+                header: "Owed in all",
+                numeric: true,
+                cell: (r) => <Money minor={r.balanceMinor} />,
               },
               {
                 key: "guardian",
@@ -230,11 +239,12 @@ function RemindDialog({ open, onClose }: { open: boolean; onClose: () => void })
         }}
       >
         <p>
-          Every family owing at least this amount gets a text message with the balance and how to pay, in English or Kiswahili. Texts go
-          out between 08:00 and 19:00, Monday to Saturday. A school can send one round a day.
+          Every family with at least this amount overdue gets a text message with what is overdue and how to pay, in English or
+          Kiswahili. Fees that are not due yet are left out. Texts go out between 08:00 and 19:00, Monday to Saturday. A school can send
+          one round a day.
         </p>
         <TextField
-          label="Families owing at least (KES)"
+          label="Families with at least this overdue (KES)"
           inputMode="decimal"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
@@ -243,12 +253,12 @@ function RemindDialog({ open, onClose }: { open: boolean; onClose: () => void })
         {preview.data && (
           <p role="status">
             {preview.data.arrears.total === 0
-              ? "No family owes that much, so no texts would be sent."
+              ? "No family has that much overdue, so no texts would be sent."
               : "This will text the families of " +
                 plural(preview.data.arrears.total, "student") +
-                " owing at least " +
+                " with at least " +
                 kes(minor ?? 0) +
-                ", " +
+                " overdue, " +
                 kes(preview.data.arrears.owedMinor) +
                 " between them."}
           </p>

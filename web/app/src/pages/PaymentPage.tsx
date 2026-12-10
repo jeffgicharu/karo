@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, CircleAlert, FileText, Info, RotateCcw, UserSearch, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { channelLabel, dateTime, kes, methodLabel, percent, phone } from "../api/format";
+import { channelLabel, date, dateTime, decidedWords, kes, percent, phone, today } from "../api/format";
 import { graphql } from "../api/graphql";
 import { http } from "../api/http";
 import { useSession } from "../api/session";
-import type { PaymentDetail, StudentRow, Suggestion } from "../api/types";
+import type { MatchingThresholds, PaymentDetail, StudentRow, Suggestion } from "../api/types";
 import { useAnnounce } from "../components/Announcer";
 import { Dialog } from "../components/Dialog";
 import { TextAreaField, TextField } from "../components/Field";
@@ -20,15 +20,21 @@ import { PaymentStatus, ReversedTag, SourceTag } from "../components/Tags";
 const PAYMENT = `query($id: ID!) {
   payment(id: $id) {
     payment { id channel collectionAccount externalReference accountReference amountMinor unallocatedMinor paidAt
-              payerName payerPhone narrative status
-              suggestions { id source confidence evidence createdAt shares { studentId admissionNumber fullName amountMinor } } }
-    allocations { id studentId admissionNumber fullName amountMinor method confidence reason decidedBy decidedAt reversedAt receiptNumber }
-    decisions { action reason decidedBy decidedAt }
+              payerName payerPhone narrative status refundedMinor refundedOn refundReference
+              suggestions { id source confidence evidence createdAt
+                            shares { studentId admissionNumber fullName amountMinor balanceMinor } } }
+    allocations { id studentId admissionNumber fullName amountMinor method confidence reason decidedBy decidedByName
+                  decidedAt reversedAt receiptNumber }
+    decisions { action reason decidedBy decidedByName decidedAt }
+    possibleDuplicateOf { paymentId externalReference paidAt minutesEarlier }
+    payerIsGuardian
   }
+  matchingThresholds { autoApplyConfidence autoApplyMargin }
 }`;
 
 const DECISION_LABEL: Record<string, string> = {
   REFUND_REQUESTED: "Refund requested",
+  REFUND_PAID: "Refund paid",
   ALLOCATION_REVERSED: "Payment taken back",
   SUGGESTION_DISMISSED: "Suggestion dismissed",
 };
@@ -38,16 +44,37 @@ type Action =
   | { kind: "dismiss"; suggestion: Suggestion }
   | { kind: "choose" }
   | { kind: "refund" }
+  | { kind: "refunded" }
   | { kind: "reverse"; allocationId: string; name: string; amountMinor: number };
+
+/** "3 minutes", "2 hours", for how long before this payment an earlier one was made. */
+function earlier(minutes: number): string {
+  if (minutes < 1) return "moments";
+  if (minutes < 90) return minutes === 1 ? "1 minute" : minutes + " minutes";
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? "1 hour" : hours + " hours";
+}
+
+/** What a suggested student owes, and what applying the suggestion would leave. */
+function balanceNote(share: { fullName: string; amountMinor: number; balanceMinor?: number | undefined }): string | null {
+  if (share.balanceMinor === undefined) return null;
+  const first = share.fullName.split(" ")[0];
+  const owes =
+    share.balanceMinor > 0 ? first + " owes " + kes(share.balanceMinor) : share.balanceMinor < 0 ? first + " has " + kes(-share.balanceMinor) + " in credit" : first + " owes nothing";
+  const after = share.balanceMinor - share.amountMinor;
+  const leaves = after > 0 ? "this leaves " + kes(after) + " owed" : after < 0 ? "this leaves " + kes(-after) + " in credit" : "this clears the balance";
+  return owes + "; " + leaves + ".";
+}
 
 export function PaymentPage({ from }: { from: "queue" | "payments" }) {
   const { paymentId = "" } = useParams();
   const [action, setAction] = useState<Action | null>(null);
   const query = useQuery({
     queryKey: ["payment", paymentId],
-    queryFn: () => graphql<{ payment: PaymentDetail | null }>(PAYMENT, { id: paymentId }),
+    queryFn: () => graphql<{ payment: PaymentDetail | null; matchingThresholds: MatchingThresholds }>(PAYMENT, { id: paymentId }),
   });
   const detail = query.data?.payment;
+  const thresholds = query.data?.matchingThresholds;
   const back = from === "queue" ? { to: "/queue", label: "Back to the review queue" } : { to: "/payments", label: "Back to payments" };
 
   return (
@@ -64,18 +91,28 @@ export function PaymentPage({ from }: { from: "queue" | "payments" }) {
           <p>It may belong to another school, or the link may be wrong.</p>
         </>
       )}
-      {detail && <PaymentBody detail={detail} onAction={setAction} />}
+      {detail && <PaymentBody detail={detail} thresholds={thresholds} onAction={setAction} />}
       {detail && action && <ActionDialog detail={detail} action={action} onClose={() => setAction(null)} />}
     </>
   );
 }
 
-function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (action: Action) => void }) {
+function PaymentBody({
+  detail,
+  thresholds,
+  onAction,
+}: {
+  detail: PaymentDetail;
+  thresholds: MatchingThresholds | undefined;
+  onAction: (action: Action) => void;
+}) {
   const p = detail.payment;
   const session = useSession();
   // Head teachers see every decision; the bursar makes them (the server enforces this too).
   const canDecide = session.data?.user?.role === "BURSAR";
-  const open = p.unallocatedMinor > 0 && p.status !== "REFUND_REQUESTED";
+  const open = p.unallocatedMinor > 0 && p.status !== "REFUND_REQUESTED" && p.status !== "REFUNDED";
+  const duplicate = detail.possibleDuplicateOf;
+  const typed = p.accountReference || p.narrative;
   return (
     <>
       <PageHeader
@@ -115,6 +152,62 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
         </dl>
       </section>
 
+      {duplicate && (
+        <div className="notice notice--attention">
+          <CircleAlert size={20} aria-hidden="true" />
+          <div>
+            <p>
+              Possibly a duplicate of{" "}
+              <Link to={"/payments/" + duplicate.paymentId}>
+                <span className="figures nowrap">{duplicate.externalReference}</span>
+              </Link>
+              , paid {earlier(duplicate.minutesEarlier)} earlier: the same amount from the same payer.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {p.status === "REFUNDED" && (
+        <div className="notice notice--info">
+          <RotateCcw size={20} aria-hidden="true" />
+          <div>
+            <p>
+              Refunded {p.refundedOn ? date(p.refundedOn) : ""}
+              {p.refundReference && (
+                <>
+                  , {p.channel === "MPESA_C2B" ? "M-Pesa reversal" : "bank reference"}{" "}
+                  <span className="figures nowrap">{p.refundReference}</span>
+                </>
+              )}
+              . {kes(p.refundedMinor ?? 0)} went back to the payer and the payment is closed.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {p.status === "REFUND_REQUESTED" && (
+        <section className="panel" aria-labelledby="refund-heading">
+          <div className="panel__head">
+            <h2 id="refund-heading">Waiting for the refund</h2>
+            <p>{kes(p.unallocatedMinor)} is to go back to the payer.</p>
+          </div>
+          <p>
+            Karo does not move money. Reverse the payment in M-Pesa, or pay it back from the bank, then record the reference here so the
+            payment is closed.
+          </p>
+          {canDecide ? (
+            <div className="cluster">
+              <button type="button" className="button" onClick={() => onAction({ kind: "refunded" })}>
+                <Check size={18} aria-hidden="true" />
+                Record the refund paid
+              </button>
+            </div>
+          ) : (
+            <p className="muted">The bursar records the refund once it is paid.</p>
+          )}
+        </section>
+      )}
+
       {open && !canDecide && (
         <div className="notice notice--info">
           <Info size={20} aria-hidden="true" />
@@ -127,7 +220,23 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
             <h2 id="decide-heading">Decide who this is for</h2>
             <p>{kes(p.unallocatedMinor)} to apply.</p>
           </div>
-          {p.suggestions.length === 0 && <p>Karo has no suggestion for this payment. Choose the student yourself.</p>}
+          {p.suggestions.length === 0 && (
+            <p>
+              {typed ? (
+                <>
+                  No student matched “<Words text={typed} />”
+                </>
+              ) : (
+                "Nothing was typed as the account"
+              )}
+              {detail.payerIsGuardian === false
+                ? ", and the payer's phone is not a guardian's."
+                : detail.payerIsGuardian === true
+                  ? ". The payer's phone belongs to a guardian, but nothing settles which child."
+                  : ", and a bank deposit carries no phone number to check."}{" "}
+              Choose the student yourself, or request a refund if the payer is not a family at the school.
+            </p>
+          )}
           {p.suggestions.map((s, index) => (
             <article key={s.id} className={"suggestion" + (s.source === "AI" ? " suggestion--ai" : "")} aria-labelledby={"suggestion-" + s.id}>
               <div className="cluster">
@@ -139,9 +248,25 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
               </div>
               <p>
                 <strong>{percent(s.confidence)} sure.</strong>{" "}
-                {s.shares.length > 1
-                  ? "Split: " + s.shares.map((share) => share.fullName + " " + kes(share.amountMinor)).join(", ") + "."
-                  : "All of " + kes(s.shares[0]?.amountMinor ?? 0) + " to " + s.shares[0]?.fullName + " (" + s.shares[0]?.admissionNumber + ")."}
+                {s.source === "AI"
+                  ? "The AI assistant only suggests; a person always decides."
+                  : thresholds
+                    ? "The rules apply a payment on their own only at " +
+                      percent(thresholds.autoApplyConfidence) +
+                      " or more, with no other student within " +
+                      Math.round(thresholds.autoApplyMargin * 100) +
+                      " points."
+                    : ""}
+              </p>
+              <p>
+                <Words
+                  text={
+                    s.shares.length > 1
+                      ? "Split: " + s.shares.map((share) => share.fullName + " " + kes(share.amountMinor)).join(", ") + "."
+                      : "All of " + kes(s.shares[0]?.amountMinor ?? 0) + " to " + s.shares[0]?.fullName + " (" + s.shares[0]?.admissionNumber + ")."
+                  }
+                />{" "}
+                {s.shares.map((share) => balanceNote(share)).filter(Boolean).join(" ")}
               </p>
               <div>
                 <p className="muted">Why:</p>
@@ -181,7 +306,13 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
       <section className="panel" aria-labelledby="applied-heading">
         <h2 id="applied-heading">Applied to</h2>
         {detail.allocations.length === 0 ? (
-          <p className="muted">Not applied to any student yet.</p>
+          <p className="muted">
+            {p.status === "REFUNDED"
+              ? "Not applied to any student: the money went back to the payer."
+              : p.status === "REFUND_REQUESTED"
+                ? "Not applied to any student: it is to be refunded."
+                : "Not applied to any student yet."}
+          </p>
         ) : (
           <LedgerTable
             caption="Students this payment was applied to"
@@ -195,7 +326,7 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
                 rowHeader: true,
                 cell: (a) => (
                   <Link to={"/students/" + a.studentId}>
-                    {a.fullName} ({a.admissionNumber})
+                    {a.fullName} <span className="figures nowrap">({a.admissionNumber})</span>
                   </Link>
                 ),
               },
@@ -205,8 +336,13 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
                 header: "Decided",
                 cell: (a) => (
                   <span className="stack stack--s">
-                    <span>{methodLabel[a.method] ?? a.method}</span>
+                    <span>{decidedWords(a.method, a.decidedByName)}</span>
                     <span className="muted">{dateTime(a.decidedAt)}</span>
+                    {(a.method === "MANUAL" || a.method === "AI_ASSISTED") && a.reason && (
+                      <span className="note">
+                        <Words text={a.reason} />
+                      </span>
+                    )}
                   </span>
                 ),
               },
@@ -218,7 +354,7 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
                     <ReversedTag />
                   ) : (
                     <a href={"/api/ledger/receipts/" + a.id} target="_blank" rel="noopener">
-                      <FileText size={16} aria-hidden="true" /> {a.receiptNumber ?? "Receipt"}
+                      <FileText size={16} aria-hidden="true" /> <span className="figures nowrap">{a.receiptNumber ?? "Receipt"}</span>
                       <span className="visually-hidden"> (PDF, opens in a new tab)</span>
                     </a>
                   ),
@@ -252,7 +388,7 @@ function PaymentBody({ detail, onAction }: { detail: PaymentDetail; onAction: (a
           <ul className="stack">
             {detail.decisions.map((d) => (
               <li key={d.decidedAt + d.action}>
-                <strong>{DECISION_LABEL[d.action] ?? d.action}</strong>, {dateTime(d.decidedAt)}: <Words text={d.reason} />
+                <strong>{DECISION_LABEL[d.action] ?? d.action}</strong> by {d.decidedByName}, {dateTime(d.decidedAt)}: <Words text={d.reason} />
               </li>
             ))}
           </ul>
@@ -280,6 +416,9 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
   const [search, setSearch] = useState("");
   const [student, setStudent] = useState<StudentRow | null>(null);
   const [amount, setAmount] = useState(String(p.unallocatedMinor / 100));
+  const [reference, setReference] = useState("");
+  const [paidOn, setPaidOn] = useState(today());
+  const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
 
   const students = useQuery({
@@ -310,6 +449,11 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
           return http(`/api/ledger/payments/${p.id}/suggestions/${action.suggestion.id}/dismissal`, { method: "POST", body });
         case "refund":
           return http(`/api/ledger/payments/${p.id}/refund-request`, { method: "POST", body });
+        case "refunded":
+          return http(`/api/ledger/payments/${p.id}/refund`, {
+            method: "POST",
+            body: { reference: reference.trim().toUpperCase(), paidOn, note: note.trim() || undefined },
+          });
         case "reverse":
           return http(`/api/ledger/allocations/${action.allocationId}/reversal`, { method: "POST", body });
       }
@@ -323,6 +467,7 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
         choose: "Payment applied to " + (student?.fullName ?? "the student") + ".",
         dismiss: "Suggestion dismissed.",
         refund: "Refund requested. The payment has left the review queue.",
+        refunded: "Refund recorded. The payment is closed.",
         reverse: "Payment taken back. It is in the review queue again.",
       };
       announce(done[action.kind]);
@@ -340,7 +485,13 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
           : undefined
       : undefined;
   const reasonError = touched && !reason.trim() ? "Say why, for the audit log" : undefined;
-  const ready = reason.trim() && (action.kind !== "choose" || (student && amountMinor && amountMinor <= p.unallocatedMinor));
+  const referenceError = touched && !reference.trim() ? "Enter the M-Pesa reversal code or the bank's reference" : undefined;
+  const paidOnError =
+    touched && (!paidOn || paidOn > today()) ? "Enter the day the money went back; it cannot be in the future" : undefined;
+  const ready =
+    action.kind === "refunded"
+      ? reference.trim() && paidOn && paidOn <= today()
+      : reason.trim() && (action.kind !== "choose" || (student && amountMinor && amountMinor <= p.unallocatedMinor));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -353,6 +504,7 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
     dismiss: "Dismiss this suggestion",
     choose: "Choose a student",
     refund: "Request a refund",
+    refunded: "Record the refund paid",
     reverse: "Take this payment back",
   };
 
@@ -367,6 +519,35 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
         )}
         {action.kind === "dismiss" && <p>The suggestion of {action.suggestion.shares.map((s) => s.fullName).join(" and ")} will no longer be offered.</p>}
         {action.kind === "refund" && <p>{kes(p.unallocatedMinor)} will be marked for the school to refund outside Karo.</p>}
+        {action.kind === "refunded" && (
+          <>
+            <p>
+              Record that {kes(p.unallocatedMinor)} has gone back to {p.payerName ?? "the payer"}. This closes the payment and takes the money
+              out of the school's books.
+            </p>
+            <TextField
+              label={p.channel === "MPESA_C2B" ? "M-Pesa reversal code" : "Bank reference"}
+              hint={p.channel === "MPESA_C2B" ? "From the reversal's confirmation message, such as TLR8XK21QZ" : "As it appears on the bank statement"}
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              error={referenceError}
+              maxLength={40}
+              autoComplete="off"
+              spellCheck={false}
+              required
+            />
+            <TextField
+              label="Paid back on"
+              type="date"
+              value={paidOn}
+              max={today()}
+              onChange={(e) => setPaidOn(e.target.value)}
+              error={paidOnError}
+              required
+            />
+            <TextAreaField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} />
+          </>
+        )}
         {action.kind === "reverse" && (
           <p>
             {kes(action.amountMinor)} comes off {action.name}'s account and the payment returns to the review queue. The family gets a
@@ -416,7 +597,9 @@ function ActionDialog({ detail, action, onClose }: { detail: PaymentDetail; acti
             />
           </>
         )}
-        <TextAreaField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={280} error={reasonError} required />
+        {action.kind !== "refunded" && (
+          <TextAreaField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={280} error={reasonError} required />
+        )}
         {mutation.isError && (
           <div className="notice notice--danger" role="alert">
             <CircleAlert size={20} aria-hidden="true" />

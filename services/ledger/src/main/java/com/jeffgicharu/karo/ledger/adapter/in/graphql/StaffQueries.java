@@ -33,6 +33,7 @@ class StaffQueries {
     private final Statements statements;
     private final AuditLog audit;
     private final com.jeffgicharu.karo.ledger.billing.FeeReminders reminders;
+    private final com.jeffgicharu.karo.ledger.review.MatchingProperties matching;
 
     StaffQueries(
             Reports reports,
@@ -40,8 +41,10 @@ class StaffQueries {
             StudentDirectory directory,
             Statements statements,
             AuditLog audit,
-            com.jeffgicharu.karo.ledger.billing.FeeReminders reminders) {
+            com.jeffgicharu.karo.ledger.billing.FeeReminders reminders,
+            com.jeffgicharu.karo.ledger.review.MatchingProperties matching) {
         this.reminders = reminders;
+        this.matching = matching;
         this.reports = reports;
         this.queue = queue;
         this.directory = directory;
@@ -52,12 +55,13 @@ class StaffQueries {
     @QueryMapping
     Overview overview(@AuthenticationPrincipal KaroPrincipal caller) {
         UUID school = caller.requireSchool();
-        var arrears = reports.arrears(school, null, null, 0, 1);
+        var owed = reports.owedSummary(school);
         return new Overview(
                 reports.collectionsOn(school, reports.today()),
                 reports.termSummary(school, null).orElse(null),
                 reports.queue(school),
-                new ArrearsSummary((int) arrears.total(), arrears.owedMinor()),
+                new ArrearsSummary(
+                        owed.studentsOverdue(), owed.overdueMinor(), owed.upcomingMinor(), owed.upcomingDueOn()),
                 queue.search(school, ReviewQueue.PaymentFilter.NONE, 0, 6).items());
     }
 
@@ -180,6 +184,21 @@ class StaffQueries {
         return reminders.status(caller.requireSchool());
     }
 
+    @QueryMapping
+    com.jeffgicharu.karo.ledger.review.MatchingProperties matchingThresholds() {
+        return matching;
+    }
+
+    /** What a suggested student owes now, so the bursar sees what accepting the suggestion would leave. */
+    @SchemaMapping(typeName = "Share", field = "balanceMinor")
+    long shareBalance(
+            com.jeffgicharu.karo.ledger.domain.matching.Suggestion.Share share,
+            @AuthenticationPrincipal KaroPrincipal caller) {
+        return reports.student(caller.requireSchool(), share.studentId())
+                .map(Reports.StudentRow::balanceMinor)
+                .orElse(0L);
+    }
+
     @SchemaMapping(typeName = "AuditEntry", field = "actionLabel")
     String actionLabel(AuditLog.Entry entry) {
         return entry.action().label();
@@ -200,7 +219,13 @@ class StaffQueries {
             ArrearsSummary arrears,
             List<ReviewQueue.PaymentSummary> recentPayments) {}
 
-    record ArrearsSummary(int students, long owedMinor) {}
+    /**
+     * @param students students with fees past their due date
+     * @param owedMinor what is overdue
+     * @param upcomingMinor what is owed but not due yet
+     * @param upcomingDueOn when that falls due
+     */
+    record ArrearsSummary(int students, long owedMinor, long upcomingMinor, java.time.LocalDate upcomingDueOn) {}
 
     record StudentDetail(
             Reports.StudentRow student,

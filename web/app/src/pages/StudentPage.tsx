@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, FileText } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { balanceWords, phone, telHref } from "../api/format";
+import { kes, overdueWords, phone, telHref } from "../api/format";
 import { graphql } from "../api/graphql";
 import type { Guardian, Receipt, StatementLine, StudentRow } from "../api/types";
 import { Balance } from "../components/Money";
@@ -11,7 +11,7 @@ import { ErrorState, Loading } from "../components/States";
 
 const STUDENT = `query($id: ID!) {
   student(id: $id) {
-    student { id admissionNumber fullName className active balanceMinor }
+    student { id admissionNumber fullName className active balanceMinor overdueMinor }
     guardians { id fullName phone relationship smsLanguage primary }
     statement { effectiveAt recordedAt type details chargedMinor paidMinor balanceAfterMinor items { description amountMinor } }
     receipts { allocationId receiptNumber amountMinor paidAt channel externalReference appliedAt reversed }
@@ -40,7 +40,9 @@ export function StudentPage() {
           <PageHeader
             title={detail.student.fullName}
             eyebrow={detail.student.admissionNumber + (detail.student.className ? " · " + detail.student.className : "")}
-            description={balanceWords(detail.student.balanceMinor) + (detail.student.active ? "" : ". Has left the school.")}
+            description={
+              overdueWords(detail.student.balanceMinor, detail.student.overdueMinor) + (detail.student.active ? "" : " Has left the school.")
+            }
             actions={
               <a className="button button--secondary" href={"/api/ledger/students/" + detail.student.id + "/statement.pdf"} target="_blank" rel="noopener">
                 <FileText size={18} aria-hidden="true" />
@@ -56,6 +58,11 @@ export function StudentPage() {
               <span className="total__figure">
                 <Balance minor={detail.student.balanceMinor} />
               </span>
+              {detail.student.balanceMinor > 0 && (
+                <span className="total__note">
+                  {detail.student.overdueMinor > 0 ? kes(detail.student.overdueMinor) + " of it overdue" : "Nothing overdue"}
+                </span>
+              )}
             </section>
             <section className="panel" aria-labelledby="guardians-heading">
               <h2 id="guardians-heading">Guardians</h2>

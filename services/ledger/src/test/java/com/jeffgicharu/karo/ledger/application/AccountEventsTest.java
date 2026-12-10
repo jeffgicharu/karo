@@ -18,6 +18,8 @@ import com.jeffgicharu.karo.ledger.setup.StudentDirectory;
 import com.jeffgicharu.karo.testing.KaroContainers;
 import com.jeffgicharu.karo.testing.TestTokens;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,9 +79,10 @@ class AccountEventsTest {
                 "Halima Abdi",
                 List.of(new StudentDirectory.GuardianDetails("Amina Abdi", "0700000104", "Mother", "sw")));
         orphan = enrol("MA-2025-0099", "No Guardian Yet", List.of());
-        billing.charge(school, faith, "Term 1 tuition", 2_900_000, "test");
-        billing.charge(school, halima, "Term 1 tuition", 2_200_000, "test");
-        billing.charge(school, orphan, "Term 1 tuition", 2_000_000, "test");
+        LocalDate today = LocalDate.now(ZoneId.of("Africa/Nairobi"));
+        billing.charge(school, faith, "Term 1 tuition", 2_900_000, today, "test");
+        billing.charge(school, halima, "Term 1 tuition", 2_200_000, today, "test");
+        billing.charge(school, orphan, "Term 1 tuition", 2_000_000, today, "test");
     }
 
     @Test
@@ -131,17 +134,22 @@ class AccountEventsTest {
     @Test
     void remindsOnlyFamiliesWhoOweEnoughAndHaveAGuardianOnceADay() {
         pay("MA-2022-0219", 2_200_000);
+        LocalDate later = LocalDate.now(ZoneId.of("Africa/Nairobi")).plusDays(30);
+        billing.charge(school, halima, "Term 2 tuition, invoiced ahead", 2_200_000, later, "test");
+        billing.charge(school, faith, "Term 2 tuition, invoiced ahead", 2_900_000, later, "test");
 
         var run = reminders.remind(school, 1_000_000, "staff:test");
 
         assertThat(run.students())
-                .as("Faith only: Halima has paid, the third has no guardian")
+                .as("Faith only: Halima has paid what is due, the third has no guardian")
                 .isEqualTo(1);
         assertThat(events(faith, FeeReminderRequested.TYPE, FeeReminderRequested.class))
                 .singleElement()
                 .satisfies(e -> {
                     assertThat(e.reminderRunId()).isEqualTo(run.id());
-                    assertThat(e.balanceMinor()).isEqualTo(2_900_000);
+                    assertThat(e.balanceMinor())
+                            .as("only what is overdue, not next term's fees invoiced ahead")
+                            .isEqualTo(2_900_000);
                     assertThat(e.paybill()).isEqualTo(paybill);
                     assertThat(e.accountReference()).isEqualTo("MA-2024-0031");
                 });
