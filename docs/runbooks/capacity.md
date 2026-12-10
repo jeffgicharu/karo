@@ -21,7 +21,12 @@ in usage show up release by release.
 | notify | 154 MB | 320 MB | 160 MB |
 | web | 7 MB | 48 MB | n/a |
 | redis | 6 MB | 64 MB | n/a |
-| **Total** | **1.31 GB** | **2.48 GB** | |
+| bank (simulator) | not yet measured | 288 MB | 128 MB |
+| **Total** | **1.31 GB** without the simulator | **2.77 GB** | |
+
+With AI matching switched on, the Anthropic SDK adds about 13 MB of metaspace to the ledger: 133 MB to
+147 MB in a test JVM with the full ledger context after one real call, against the ledger's 176 MB cap. The
+test JVM also carries test libraries, so production has a little more room.
 
 The whole server was using 2.0 GB of 11 GB, with a load average of about 0.8.
 
