@@ -75,6 +75,16 @@ class DemoResetTest {
         assertThat(count("select count(*) from guardian where school_id = :school", school))
                 .as("siblings share a guardian")
                 .isEqualTo(7);
+        assertThat(jdbc.sql("select distinct actor_name from audit_event where school_id = :school")
+                        .param("school", school)
+                        .query(String.class)
+                        .list())
+                .as("the set-up shows in the audit log, attributed to the demo")
+                .containsExactly("Demo set-up");
+        assertThat(count(
+                        "select count(*) from audit_event where school_id = :school and action = 'INVOICES_ISSUED'",
+                        school))
+                .isEqualTo(1);
     }
 
     @Test

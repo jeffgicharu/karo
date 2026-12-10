@@ -33,6 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Review queue")
 class ReviewController {
 
+    /** Head teachers see every decision; the bursar makes them. */
+    static final String BURSAR_ONLY = "hasRole('BURSAR')";
+
     private final ReviewQueue queue;
 
     ReviewController(ReviewQueue queue) {
@@ -55,6 +58,7 @@ class ReviewController {
     }
 
     @PostMapping("/payments/{paymentId}/allocations")
+    @PreAuthorize(BURSAR_ONLY)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
             summary = "Apply a payment to one student or split it",
@@ -76,6 +80,7 @@ class ReviewController {
     }
 
     @PostMapping("/payments/{paymentId}/refund-request")
+    @PreAuthorize(BURSAR_ONLY)
     @Operation(summary = "Flag what is left of a payment for the school to refund")
     ReviewQueue.PaymentDetail requestRefund(
             @AuthenticationPrincipal KaroPrincipal caller,
@@ -86,6 +91,7 @@ class ReviewController {
     }
 
     @PostMapping("/payments/{paymentId}/suggestions/{suggestionId}/dismissal")
+    @PreAuthorize(BURSAR_ONLY)
     ReviewQueue.PaymentDetail dismiss(
             @AuthenticationPrincipal KaroPrincipal caller,
             @PathVariable UUID paymentId,
@@ -96,6 +102,7 @@ class ReviewController {
     }
 
     @PostMapping("/allocations/{allocationId}/reversal")
+    @PreAuthorize(BURSAR_ONLY)
     @Operation(summary = "Undo an allocation made in error; the payment returns to the queue")
     void reverse(
             @AuthenticationPrincipal KaroPrincipal caller,

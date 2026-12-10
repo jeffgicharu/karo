@@ -187,6 +187,26 @@ class ReviewQueueTest {
                 .andExpect(status().isUnprocessableContent());
     }
 
+    @Test
+    void letsTheHeadTeacherSeeDecisionsButNotMakeThem() throws Exception {
+        UUID payment = receive("FEES", null, 500_000);
+        String head = TestTokens.schoolAdmin(school);
+
+        mvc.perform(get("/payments/{id}", payment).header("Authorization", head))
+                .andExpect(status().isOk());
+        mvc.perform(post("/payments/{id}/allocations", payment)
+                        .header("Authorization", head)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"shares": [{"studentId": "%s", "amountMinor": 500000}], "reason": "Head said so"}""".formatted(halima)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/reminders")
+                        .header("Authorization", head)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"minimumBalanceMinor\": 100000}"))
+                .andExpect(status().isForbidden());
+    }
+
     private UUID receive(String reference, String phone, long amount) {
         long owed = amount == 0 ? 4_000_000 : amount;
         UUID id = UUID.randomUUID();

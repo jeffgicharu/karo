@@ -11,6 +11,8 @@ import com.jeffgicharu.karo.ledger.setup.SchoolSetup;
 import com.jeffgicharu.karo.ledger.setup.StudentDirectory;
 import com.jeffgicharu.karo.ledger.setup.StudentDirectory.Enrolment;
 import com.jeffgicharu.karo.ledger.setup.StudentDirectory.GuardianDetails;
+import com.jeffgicharu.karo.security.KaroPrincipal;
+import com.jeffgicharu.karo.security.Role;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -38,6 +43,7 @@ class DemoSchoolSeeder implements ApplicationRunner {
     static final String DEMO_BANK_ACCOUNT = "0120445566";
 
     private static final Logger log = LoggerFactory.getLogger(DemoSchoolSeeder.class);
+    static final String DEMO_ACTOR = "system:demo";
 
     private final Schools schools;
     private final SchoolOnboarding onboarding;
@@ -47,6 +53,7 @@ class DemoSchoolSeeder implements ApplicationRunner {
     private final TransactionTemplate transactions;
     private final DemoProperties properties;
     private final DemoReset reset;
+    private final JdbcClient jdbc;
 
     DemoSchoolSeeder(
             Schools schools,
@@ -56,7 +63,9 @@ class DemoSchoolSeeder implements ApplicationRunner {
             Billing billing,
             TransactionTemplate transactions,
             DemoProperties properties,
-            DemoReset reset) {
+            DemoReset reset,
+            JdbcClient jdbc) {
+        this.jdbc = jdbc;
         this.schools = schools;
         this.onboarding = onboarding;
         this.setup = setup;
@@ -73,24 +82,51 @@ class DemoSchoolSeeder implements ApplicationRunner {
         if (existing.isPresent()
                 && existing.get().equals(properties.schoolId())
                 && hasTerm(existing.get())
-                && collectsInto(properties.mpesaShortCode())) {
+                && collectsInto(properties.mpesaShortCode())
+                && hasAuditHistory(existing.get())) {
             return;
         }
-        // A demo school from an older seed (different ID or paybill, or no fee set-up) is rebuilt from scratch.
+        // A demo school from an older seed (different ID or paybill, no fee set-up, or seeded before the audit
+        // log existed) is rebuilt from scratch.
         reset.reset(SLUG);
         seed();
     }
 
-    /** Builds the demo school from nothing. */
+    /**
+     * Builds the demo school from nothing, through the same audited commands a school uses, so the audit log
+     * shows its history from the first visit. The work is attributed to "Demo set-up".
+     */
     void seed() {
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(
+                new KaroPrincipal(DEMO_ACTOR, Role.SCHOOL_ADMIN, properties.schoolId(), "Demo set-up", null),
+                null,
+                List.of()));
+        SecurityContextHolder.setContext(context);
+        try {
+            seedAll();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+    }
+
+    private void seedAll() {
         UUID school = properties.schoolId();
         AcademicTerm term = transactions.execute(status -> seedSchool(school));
-        var run = billing.issueTermInvoices(school, term.id(), "system:demo");
+        var run = billing.issueTermInvoices(school, term.id(), DEMO_ACTOR);
         log.info(
                 "Created demo school {} with paybill {} and {} invoices",
                 SLUG,
                 properties.mpesaShortCode(),
                 run.issued());
+    }
+
+    private boolean hasAuditHistory(UUID school) {
+        return jdbc.sql("select exists (select 1 from audit_event where school_id = :school)")
+                .param("school", school)
+                .query(Boolean.class)
+                .single();
     }
 
     private boolean hasTerm(UUID school) {

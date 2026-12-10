@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Fee reminders to families, sent by text message. */
 @RestController
-@PreAuthorize("hasAnyRole('BURSAR', 'SCHOOL_ADMIN')")
+@PreAuthorize("hasRole('BURSAR')")
 @Tag(name = "Reminders")
 class ReminderController {
 
