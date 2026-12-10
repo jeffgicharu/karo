@@ -180,7 +180,9 @@ class GraphqlApiTest {
         assertThat(data.at("/terms/items/0/summary").asString())
                 .startsWith("Term 1 created: ")
                 .matches("Term 1 created: \\d{1,2} [A-Z][a-z]{2} \\d{4} to \\d{1,2} [A-Z][a-z]{2} \\d{4}");
-        assertThat(data.at("/fees/items").valueStream().map(f -> f.get("summary").asString()))
+        assertThat(data.at("/fees/items")
+                        .valueStream()
+                        .map(f -> f.get("summary").asString()))
                 .contains("Fees for Grade 8 in Term 1: KES 22,000 for every student");
     }
 
