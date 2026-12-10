@@ -7,6 +7,11 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
+karo:
+  security:
+    issuer: ${KARO_ISSUER:http://localhost:9100}
+    jwk-set-uri: ${KARO_JWKS_URL:http://localhost:9100/oauth2/jwks}
+
 server:
   port: ${PORT:9130}
   shutdown: graceful
