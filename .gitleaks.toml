@@ -2,3 +2,10 @@ title = "Karo secret scanning rules"
 
 [extend]
 useDefault = true
+
+# The placeholder Daraja callback token used by local development and tests. Production uses a random
+# value held only as a deployment secret.
+[[allowlists]]
+description = "Local development callback token"
+regexTarget = "secret"
+regexes = ['''^0123456789abcdef0123456789abcdef$''']
