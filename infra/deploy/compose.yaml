@@ -136,6 +136,9 @@ services:
       KARO_DARAJA_REGISTER_ON_STARTUP: "true"
       DARAJA_CONSUMER_KEY: ${DARAJA_CONSUMER_KEY:-}
       DARAJA_CONSUMER_SECRET: ${DARAJA_CONSUMER_SECRET:-}
+      KARO_BANK_FEED_ENABLED: "true"
+      KARO_BANK_FEED_URL: http://bank:8080/ws
+      KARO_BANK_FEED_ACCOUNTS: "0120445566"
       JAVA_OPTS: "-Xms128m -Xmx224m -XX:MaxMetaspaceSize=144m"
     mem_limit: 448m
     depends_on:
@@ -166,6 +169,16 @@ services:
       KARO_JWKS_URL: http://gateway:8080/oauth2/jwks
       JAVA_OPTS: "-Xms64m -Xmx160m -XX:MaxMetaspaceSize=128m"
     mem_limit: 320m
+
+  # Harambee Bank, the simulated legacy bank behind the SOAP statement feed. Not part of the product; its feed
+  # is reachable only on the private network.
+  bank:
+    <<: *service
+    image: ghcr.io/jeffgicharu/karo-bank-simulator:${KARO_VERSION:?release tag}
+    environment:
+      HARAMBEE_DEMO_DEPOSITS: "true"
+      JAVA_OPTS: "-Xms48m -Xmx128m -XX:MaxMetaspaceSize=112m"
+    mem_limit: 288m
 
   web:
     image: ghcr.io/jeffgicharu/karo-web:${KARO_VERSION:?release tag}

@@ -57,6 +57,7 @@ public class StatusService implements AutoCloseable {
         String database = "unknown";
         String streaming = "unknown";
         String mpesa = "unknown";
+        String bankFeed = "unknown";
         for (CompletableFuture<Check> future : futures) {
             Check result = future.join();
             components.add(result.component());
@@ -66,11 +67,13 @@ public class StatusService implements AutoCloseable {
             if ("intake".equals(result.component().id())) {
                 streaming = result.dependency("kafka");
                 mpesa = result.optionalDependency("daraja");
+                bankFeed = result.optionalDependency("bankFeed");
             }
         }
         components.add(new StatusReport.Component("database", "Database", database, null));
         components.add(new StatusReport.Component("streaming", "Event streaming", streaming, null));
         components.add(new StatusReport.Component("mpesa", "M-Pesa connection (sandbox)", mpesa, null));
+        components.add(new StatusReport.Component("bank-feed", "Bank feed (simulated bank)", bankFeed, null));
         return new StatusReport(StatusReport.overall(components), now, List.copyOf(components));
     }
 
