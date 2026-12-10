@@ -53,6 +53,17 @@ sent to their phone and see each child's balance, how to pay, statements and PDF
 checked for keyboard use, screen readers, 200% text and contrast in both themes; see
 [`docs/accessibility.md`](docs/accessibility.md).
 
+## Live demo
+
+[karo.jeffgicharu.com](https://karo.jeffgicharu.com) runs a demo school, Mwangaza Academy, with one-click
+sign-in as its bursar, head teacher or a parent. Its history is the last finished term replayed through the
+ledger's own commands, rebuilt every night, and during the day a simulator pays as its families would through
+the real M-Pesa callback and bank feed. Every school, student and payment in it is invented. The site also
+has the [API reference](https://karo.jeffgicharu.com/developers/), a
+[GraphQL explorer](https://karo.jeffgicharu.com/developers/graphql/), the
+[architecture](https://karo.jeffgicharu.com/architecture/) and the
+[engineering figures](https://karo.jeffgicharu.com/engineering/), including a load test.
+
 ## Running it locally
 
 You need Docker and a JDK (17 or later) to run Gradle. The build downloads Java 21 if you don't

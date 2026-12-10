@@ -41,9 +41,11 @@ In words:
 - Intake stores each payment once and announces it on **Kafka** through a transactional outbox (ADR 6).
 - The **ledger** consumes those events. It works out which school the money belongs to from the account it
   was paid into, books it in a double-entry journal, and applies it to a student when it can.
-- **Notify** sends SMS. Today it delivers sign-in codes; receipts and reminders come next.
-- **Harambee Bank** is a simulated legacy bank with a SOAP statement feed (ADR 16). It is not part of the
-  product.
+- **Notify** sends SMS: sign-in codes, receipts, corrections and fee reminders, in English or Kiswahili,
+  held for quiet hours (ADR 18).
+- **Harambee Bank** is a simulated legacy bank with a SOAP statement feed (ADR 16). On the public demo it
+  also plays the day's traffic: families paying by M-Pesa through intake's real callback, and deposits for
+  the bank feed to collect. It is not part of the product.
 - Each service has its own PostgreSQL schema and login, with no access to the others' (ADR 7).
 
 ## Services
@@ -54,8 +56,8 @@ In words:
 | `intake` | Received payments, statement imports, bank feed cursors | Kafka (produces), the ledger (account checks, with the caller's token), the bank's SOAP feed, Daraja |
 | `ledger` | Schools, classes, terms, students, guardians, fees, invoices, the journal, payments and allocations | Kafka (consumes) |
 | `notify` | SMS delivery | An SMS provider |
-| `web` | The product site; later the web app | Nothing; static files |
-| `bank` (simulator) | A fictional bank's transactions | Nothing |
+| `web` | The product site, the API reference and the web app (dashboard and parent portal) | Nothing; static files |
+| `bank` (simulator) | A fictional bank's transactions, and the demo's daily traffic | Intake's C2B callback and the ledger's demo balances, on the private network |
 
 ## Following a payment
 
@@ -103,7 +105,7 @@ In words:
 | School admin | Everything a bursar can, plus bursaries and collection accounts |
 | Parent | See their own children's balances and statements, at any school |
 | Platform admin | Operate the platform across schools |
-| Service | Call internal endpoints (`/internal/**`), which the gateway never routes from outside |
+| Service | Call internal endpoints (`/internal/**`), which the gateway answers with 404 from outside |
 
 ## Data
 
@@ -114,6 +116,10 @@ In words:
   night; even then, deletes need a transaction that has explicitly opted in.
 - **Money is stored as integer cents** (`amount_minor`). Balances are debit-positive: a student balance above
   zero is owed, below zero is credit carried forward.
+- **Payments clear the oldest fees first, and fees are overdue only after their due date** (ADR 21). A term's
+  invoices are due on its first day, so next term's fees invoiced ahead are owed but not arrears.
+- **Every time comes from one clock** (ADR 20), which lets the public demo be rebuilt each night by replaying
+  a whole term through the ledger's own commands.
 
 ## Messaging
 
@@ -131,3 +137,7 @@ Production is Docker Compose on a single shared server, with a 4 GB memory budge
 ([capacity](runbooks/capacity.md)). GitHub Actions builds, tests and pushes images on every push to `main`.
 It then deploys through an SSH key that can only run the deploy script, which rolls back automatically if
 the new release does not become healthy (ADR 13).
+
+The public demo school is rebuilt every night at 03:00 Nairobi time, and on release when its replayed story
+changes (ADR 20). The figures on the [engineering page](https://karo.jeffgicharu.com/engineering/), including
+the load test in [`load/`](../load/), are worked out from the repository when the site is built.
