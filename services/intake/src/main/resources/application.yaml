@@ -32,6 +32,12 @@ karo:
   daraja:
     # Local development value. Production sets a random value through KARO_DARAJA_CALLBACK_TOKEN.
     callback-token: ${KARO_DARAJA_CALLBACK_TOKEN:0123456789abcdef0123456789abcdef}
+    base-url: ${KARO_DARAJA_BASE_URL:https://sandbox.safaricom.co.ke}
+    consumer-key: ${DARAJA_CONSUMER_KEY:}
+    consumer-secret: ${DARAJA_CONSUMER_SECRET:}
+    short-code: ${KARO_DARAJA_SHORT_CODE:600984}
+    public-base-url: ${KARO_PUBLIC_BASE_URL:http://localhost:9100}/api/intake
+    register-on-startup: ${KARO_DARAJA_REGISTER_ON_STARTUP:false}
 
 server:
   port: ${PORT:9110}
