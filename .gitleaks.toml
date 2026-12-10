@@ -1,0 +1,4 @@
+title = "Karo secret scanning rules"
+
+[extend]
+useDefault = true
