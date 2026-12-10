@@ -21,6 +21,8 @@ dependencyResolutionManagement {
 }
 
 include(
+    "libs:events",
+    "libs:messaging",
     "services:gateway",
     "services:intake",
     "services:ledger",
