@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Harambee Bank statement service, version 1. Harambee Bank is fictional: Karo's simulated legacy bank.
+  Like many core-banking feeds it is SOAP 1.1 over HTTP Basic authentication, and clients poll it with a
+  cursor: each call returns transactions after the last sequence number the client has seen.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:hb="urn:harambee-bank:statements:v1"
+           targetNamespace="urn:harambee-bank:statements:v1"
+           elementFormDefault="qualified">
+
+    <xs:element name="GetTransactionsRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="AccountNumber" type="hb:AccountNumber"/>
+                <xs:element name="AfterSequence" type="xs:long"/>
+                <xs:element name="MaxResults" type="hb:PageSize"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="GetTransactionsResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="AccountNumber" type="hb:AccountNumber"/>
+                <xs:element name="Transaction" type="hb:Transaction" minOccurs="0" maxOccurs="unbounded"/>
+                <xs:element name="HasMore" type="xs:boolean"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:complexType name="Transaction">
+        <xs:sequence>
+            <xs:element name="Sequence" type="xs:long"/>
+            <xs:element name="TransactionId" type="xs:string"/>
+            <xs:element name="ValueDate" type="xs:date"/>
+            <xs:element name="Amount" type="xs:decimal"/>
+            <xs:element name="Currency" type="xs:string"/>
+            <xs:element name="CreditDebit" type="hb:CreditDebit"/>
+            <xs:element name="Narrative" type="xs:string"/>
+            <xs:element name="DepositorReference" type="xs:string" minOccurs="0"/>
+            <xs:element name="DepositorName" type="xs:string" minOccurs="0"/>
+            <xs:element name="DepositorPhone" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="AccountNumber">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[0-9]{10,14}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="PageSize">
+        <xs:restriction base="xs:int">
+            <xs:minInclusive value="1"/>
+            <xs:maxInclusive value="500"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CreditDebit">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="CR"/>
+            <xs:enumeration value="DR"/>
+        </xs:restriction>
+    </xs:simpleType>
+</xs:schema>

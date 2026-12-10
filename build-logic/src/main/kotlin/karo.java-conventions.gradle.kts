@@ -50,6 +50,8 @@ tasks.withType<Test>().configureEach {
 
 spotless {
     java {
+        // Hand-written code only; generated sources (JAXB classes) live under build/.
+        target("src/**/*.java")
         palantirJavaFormat(libs.findVersion("palantir-java-format").get().requiredVersion)
         removeUnusedImports()
         formatAnnotations()

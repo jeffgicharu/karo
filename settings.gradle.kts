@@ -29,4 +29,5 @@ include(
     "services:intake",
     "services:ledger",
     "services:notify",
+    "simulators:bank",
 )

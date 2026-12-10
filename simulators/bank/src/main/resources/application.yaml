@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: bank-simulator
+  threads:
+    virtual:
+      enabled: true
+  webservices:
+    path: /ws
+
+harambee:
+  feed:
+    username: ${HARAMBEE_FEED_USERNAME:karo}
+    password: ${HARAMBEE_FEED_PASSWORD:harambee-feed-local}
+  demo-deposits: ${HARAMBEE_DEMO_DEPOSITS:false}
+
+server:
+  port: ${PORT:9150}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
