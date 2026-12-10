@@ -21,7 +21,7 @@ x-service: &service
   read_only: true
   tmpfs: ["/tmp:size=64m"]
   healthcheck:
-    test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health/readiness"]
     interval: 10s
     timeout: 3s
     start_period: 90s
@@ -138,7 +138,8 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      # 127.0.0.1, not localhost: busybox resolves localhost to ::1 first and nginx listens on IPv4.
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
       interval: 15s
       timeout: 3s
       retries: 3
